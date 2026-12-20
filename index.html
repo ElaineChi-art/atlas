@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visual Tech Atlas｜視覺化技術知識庫</title><meta name="description" content="機器學習、SQL、深度學習、系統設計、雲端、區塊鏈、物聯網…所有技術畫成教科書式 2D 動態流程圖">
+<link rel="stylesheet" href="app.css"></head>
+<body><div id="app"></div>
+<script>window.TOPICS = []; window.FLOWS = window.TOPICS</script>
+<script src="engine.js"></script>
+<script src="topics/index.js"></script><script src="inventory.js"></script><script src="project.js"></script>
+<script>
+/* flows/index.js 會列出所有流程檔；逐一載入後啟動 */
+(async () => { for (const f of window.TOPIC_FILES || []) await new Promise(r => { const s = document.createElement('script'); s.src = 'topics/' + f; s.onload = r; s.onerror = r; document.body.appendChild(s) });
+  const s = document.createElement('script'); s.src = 'app.js'; document.body.appendChild(s) })()
+</script></body></html>
