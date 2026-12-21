@@ -1,4 +1,4 @@
-const C='learn-202612211843',F=['./','learn.css','csdata.js','dia.js','ict1.js','ict2.js','ict3.js','ict4.js','books.js','learn.js','icon.png','manifest.webmanifest']
+const C='learn-202612211909',F=['./','learn.css','csdata.js','dia.js','ict1.js','ict2.js','ict3.js','ict4.js','book2.js','v2lib.js','v2a.js','v2b.js','v2c.js','books.js','learn.js','icon.png','manifest.webmanifest']
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('learn-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(C).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('./'))))})

@@ -26,7 +26,7 @@
   }
   const NOTE = { 'bad-hash': 'RATS 與右邊的 SHA-256 開頭三碼，是本文補充的例子（實際計算）', 'cipher-pin': '圖中的數字是示意', 'wipe-disk': '長條是示意，不是實測數字', 'gdpr-rights': '條文：歐盟 GDPR 第 15、16、17 條 http://publications.europa.eu/resource/celex/32016R0679', 'genetic-learning': '「作品是誰的」是本文補充的法律問題，影片沒有討論', 'robot-lawyer': '「執照」爭點是本文補充，影片只介紹服務', 'structure-choice': '○✕ 是相對比較：樹要保持平衡、信箱要少碰撞' }
   const parts = [...ICT1, ...ICT2, ...ICT3].map(([id, title, figs]) => {
-    const all = [...figs, ...(ICT4[id] || [])], ids = ORDER[id].split(' '), m = Object.fromEntries(all.map(f => [f.id, f]))
+    const all = [...figs, ...(ICT4[id] || [])], ids = ORDER[id].split(' '), m = Object.fromEntries(all.map(f => [f.id, v2(f, V2[f.id])]))
     const miss = [...ids.filter(i => !m[i]), ...all.map(f => f.id).filter(i => !ids.includes(i))]; if (miss.length) console.error(id, '圖次序不符', miss)
     return { id, title, ic: IC[id], figs: ids.map(i => m[i]).filter(Boolean) }
   })

@@ -35,3 +35,13 @@ h2{font-size:21px;margin:30px 0 14px;display:flex;align-items:center;gap:10px;sc
 footer{margin-top:44px;font-size:13px;color:var(--g);line-height:1.8}
 @media(max-width:560px){.wrap{padding-left:14px;padding-right:14px}.grid{grid-template-columns:1fr 1fr;gap:10px}.th{padding:7px}.th .p,.th .p svg{height:112px}.th b{font-size:14px}.shelf{grid-template-columns:1fr}.fig .ty{display:none}.stage{padding:8px 4px}.ctl{gap:8px}.ctl button{width:46px;height:46px}}
 @media(prefers-reduced-motion:reduce){.e,.e.now,.e.now *{animation:none!important;transition:none}}
+/* 照書：情境在圖前、結論在圖後 */
+.why,.so{max-width:760px;margin:0 auto;padding:16px 20px 0;font-size:clamp(16px,1.7vw,19px);line-height:1.8;width:100%}
+.stage.v2{flex:none;padding:16px 10px 10px}.stage.v2 svg{width:min(100%,680px)}.stage.v2~.cap{max-width:760px;margin:0 auto;min-height:62px;line-height:1.6;color:var(--a)}
+.so{padding:14px 20px 18px;opacity:.0;transition:opacity .5s}.so.see{opacity:1}.so b{display:block;color:var(--a);font-size:.92em}.so span{font-weight:700;background:linear-gradient(transparent 64%,#CFE9EE 64%)}
+.terms{max-width:720px;width:calc(100% - 40px);margin:14px auto 0;border-left:4px solid var(--a);padding:2px 0 2px 16px;font-size:clamp(15.5px,1.6vw,18px);line-height:1.7}.terms div+div{margin-top:8px}.terms dt{color:var(--a);font-weight:700}.terms dt i{font-style:normal;margin-left:8px;font-weight:600;font-size:.9em}.terms dd{margin:0}
+.bookish .cap{position:sticky;bottom:calc(90px + env(safe-area-inset-bottom));background:#fff;padding-top:8px;z-index:1}
+@media(min-width:1000px){.bookish{display:grid;grid-template-columns:minmax(330px,430px) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;height:100dvh;min-height:0;column-gap:20px;overflow:hidden}
+.bookish header,.bookish .ctl{grid-column:1/-1}.bookish .why,.bookish .terms,.bookish .cap,.bookish .dots,.bookish .so{grid-column:1;margin-left:0}.bookish .why{padding:20px 0 0 28px}.bookish .terms{margin:16px 0 0 28px;width:auto}.bookish .cap{position:static;text-align:left;padding:18px 0 4px 28px;font-size:19px;min-height:84px}.bookish .dots{justify-content:flex-start;padding-left:28px}.bookish .so{padding:14px 0 0 28px}
+.bookish .stage.v2{grid-column:2;grid-row:2/7;padding:12px 20px 0 0;align-self:center}.bookish .stage.v2 svg{width:min(100%,calc((100dvh - 180px)*var(--r)),900px)}}
+@media(min-width:1000px){.bookish .stage.v2~.cap{margin:0;text-align:left}}
