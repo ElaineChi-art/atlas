@@ -54,7 +54,7 @@ const DOM2 = [
   ['sec', '資安與區塊鏈', 'shield', '#16A34A', 'secure-coding crypto-basics hash-chain-consensus wallet-keys smart-contract-dapp'],
   ['app', '應用篇', 'money', '#B45309', 'technical-indicators backtesting factor-investing trading-automation investing-plan market-validation experiment-growth mis-strategy learning-science patent-search-dd patent-valuation patent-sep'],
 ].map(([k, t, icon, c, ids, note]) => [k, { t, icon, c, ids: ids.split(' '), note }])
-for (const u of window.NEW_UNITS || []) { // 新單元：放進指定的分類；分類不存在就新開一張卡，排在最前面
+for (const u of (window.NEW_UNITS || []).filter(u => !u.course)) { // 新單元：放進指定的分類；分類不存在就新開一張卡，排在最前面
   const d = DOM2.find(([k]) => k === u.group.key); if (d) { if (!d[1].ids.includes(u.id)) d[1].ids.push(u.id) } else DOM2.unshift([u.group.key, { t: u.group.title, icon: u.group.icon || 'book', c: u.group.color || '#0F766E', ids: [u.id], extra: true }]) }
 const domOf = id => DOM2.find(([, d]) => d.ids.includes(id)) || DOM2.at(-1)
 const dot2 = id => { const l = learnOf(id), p = prog(id); return l ? `<i class="ld" style="--k:${LEARN[l][1]}" title="${LEARN[l][0]}"></i>` : p ? '<i class="ld half" title="看過一部分"></i>' : '' }
@@ -64,7 +64,7 @@ function mapPage(go) {
   stop(); const D = DOM2.find(([k]) => k === go), all = [...T(), ...(window.NEW_UNITS || [])], done = all.filter(t => learnOf(t.id) === 'ok').length
   const tile = (href, svg, name, c, x = '') => `<a class="ti" href="${href}" style="--c:${c}">${svg}<b>${esc(name)}</b>${x}</a>`, ic = n => `<svg viewBox="-38 -38 76 76">${DRAW.O[n]}</svg>`
   if (D) { const [k, d] = D; $('#app').innerHTML = topbar('') + `<main class="wrap"><div class="dh" style="--c:${d.c}"><a href="#/" aria-label="回目錄">‹</a>${ic(d.icon)}<h1>${esc(d.t)}</h1></div>${d.note ? `<p class="wd">${d.note}</p>` : ''}<div class="tis big2">${d.ids.map(byId).filter(Boolean).map(t => tile(`#/t/${t.id}/problem`, ic(icOf(t)), t.title, d.c, dot2(t.id))).join('')}</div></main>` }
-  else $('#app').innerHTML = topbar('map') + `<main class="wrap"><div class="hs"><div class="demo">${[['sql-query', 'cab', 'SQL'], ['ml-workflow', 'pupil', '機器學習']].map(([i, a, n]) => `<a href="#/t/${i}/problem" aria-label="${n}">${artSvg(a, '--o:1')}<b>▶ ${n}</b></a>`).join('')}</div><div class="stat">🎓 <b>${done}</b>/${all.length}</div></div>
+  else $('#app').innerHTML = topbar('map') + `<main class="wrap"><a class="csb" href="learn/" aria-label="技術圖解">${['M-34-16H34V16H-34z', 'M-12-16a22 22 0 1 0 0 32a22 22 0 1 0 0-32M12-16a22 22 0 1 1 0 32a22 22 0 1 1 0-32', 'M0-22L30 20H-30zM-15 0H15M-22 10H22'].map(d => `<svg class="qa" viewBox="-40 -30 80 60"><path d="${d}" fill="none" stroke="#2A9DB1" stroke-width="3"/></svg>`).join('<i>›</i>')}<b>▶ 技術圖解</b></a><div class="hs"><div class="demo">${[['sql-query', 'cab', 'SQL'], ['ml-workflow', 'pupil', '機器學習']].map(([i, a, n]) => `<a href="#/t/${i}/problem" aria-label="${n}">${artSvg(a, '--o:1')}<b>▶ ${n}</b></a>`).join('')}</div><div class="stat">🎓 <b>${done}</b>/${all.length}</div></div>
     <div class="tis">${DOM2.map(([k, d]) => tile('#/d/' + k, ic(d.icon), d.extra ? d.t : SHORT[k], d.c, `<i class="ct">${d.ids.filter(i => learnOf(i) === 'ok').length}/${d.ids.length}</i>`)).join('')}</div></main>`
   bindSearch(); scrollTo(0, 0)
 }
@@ -223,12 +223,13 @@ function projectPage() {
 }
 function route() {
   const h = decodeURIComponent(location.hash)
-  const m = h.match(/^#\/t\/([^/]+)\/?(\w*)/)
+  const m = h.match(/^#\/t\/([^/]+)\/?([\w-]*)/)
   const o = h.match(/^#\/x\/([^/]+)\/?(\w*)/), g = h.match(/^#\/d\/(\w+)/)
   if (v2cleanup) v2cleanup()
   if (m) unitPage(m[1], m[2])
   else if (o) topicPage(o[1], o[2])
   else if (g) mapPage(g[1])
+  else if (h === '#/c') location.replace('learn/')
   else if (h === '#/books') booksPage()
   else if (h === '#/learn') learnPage()
   else if (h === '#/interview') ivPage()

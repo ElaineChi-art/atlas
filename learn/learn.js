@@ -1,0 +1,44 @@
+(() => {
+  const $ = document.getElementById('app'), LS = k => { try { return JSON.parse(localStorage.getItem('learn_' + k)) } catch { return null } }, SS = (k, v) => { try { localStorage.setItem('learn_' + k, JSON.stringify(v)) } catch { } }
+  let done = new Set(LS('done') || []), snd = LS('snd') ?? true, cap = LS('cap') ?? false, timer = 0, stopFig = () => { }
+  const esc = D.esc, sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+  const UI = { back: sv('<path d="M15 5l-7 7 7 7"/>'), prev: sv('<path d="M15 5l-7 7 7 7"/>'), next: sv('<path d="M9 5l7 7-7 7"/>'), play: sv('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'), pause: sv('<path d="M8 5v14M16 5v14"/>'), on: sv('<path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/>'), off: sv('<path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/>') }
+  const icon = n => `<svg viewBox="-30 -30 60 60">${D.ic(1, 0, 0, n, { z: 1.1 })}</svg>`
+  const find = id => BOOKS.find(b => b.id === id), pct = b => { const a = b.parts.flatMap(p => p.figs); return a.filter(f => done.has(b.id + '/' + f.id)).length / a.length * 100 }
+  const shelf = () => {
+    document.title = '技術圖解'
+    $.innerHTML = `<div class="wrap"><h1>技術圖解</h1><div class="shelf">` + BOOKS.map(b => { const f = b.parts.flatMap(p => p.figs).find(f => f.id === b.cover); return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}</b></a>` }).join('') +
+      `<div class="bk next"><div class="pic"><svg viewBox="-150 -100 300 200">${D.ic(1, 0, 0, 'seal', { z: 2.2, c: 'g' })}</svg></div><b>專利法・製作中</b></div><a class="bk" href="../"><div class="pic"><svg viewBox="0 0 600 400">${[0, 1, 2, 3, 4, 5].map(i => D.box(1, 110 + i % 3 * 190, 120 + (i > 2) * 160, 160, 120, '', { ic: ['cpu', 'globe', 'gear', 'disk', 'bank', 'lock'][i], iz: 1.5, f: i ? '' : 'la' })).join('')}</svg></div><b>舊知識庫</b></a></div></div>`
+  }
+  const book = (b, part) => {
+    document.title = b.title
+    $.innerHTML = `<div class="wrap"><div class="top"><a class="back" href="#" aria-label="回書架">${UI.back}</a><h1>${esc(b.title)}</h1></div><nav class="rail">` + b.parts.map((p, i) => `<button data-p="${p.id}">${icon(p.ic)}${esc(p.title)}</button>`).join('') + '</nav>' +
+      b.parts.map((p, i) => `<h2 id="p_${p.id}"><i>${i + 1}</i>${esc(p.title)}</h2><div class="grid">` + p.figs.map((f, j) => `<button class="th${done.has(b.id + '/' + f.id) ? ' ok' : ''}" data-f="${f.id}"><div class="p">${D.render(f)}</div><b><i>${i + 1}-${j + 1}</i>${esc(f.title)}</b></button>`).join('') + '</div>').join('') + `<footer>${b.credit.map(c => /^http/.test(c) ? `<a href="${c}">${c}</a>` : esc(c)).join('<br>')}<br>圖：依課程內容重新繪製，以相同授權釋出</footer></div>`
+    const bs = [...$.querySelectorAll('.rail button')], to = (id, s) => document.getElementById('p_' + id)?.scrollIntoView({ behavior: s ? 'smooth' : 'auto' })
+    bs.forEach(x => x.onclick = () => to(x.dataset.p, 1)); $.querySelectorAll('.th').forEach(x => x.onclick = () => { location.hash = b.id + '/' + x.dataset.f })
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) bs.forEach(x => x.classList.toggle('on', 'p_' + x.dataset.p === e.target.id)) }), { rootMargin: '-110px 0px -65% 0px' }); $.querySelectorAll('h2').forEach(h => io.observe(h))
+    if (part) to(part); else scrollTo(0, 0)
+  }
+  const speak = (t, end) => { if (!window.speechSynthesis) return end(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = .98; const v = speechSynthesis.getVoices().filter(v => /zh[-_]TW/i.test(v.lang)); if (v.length) u.voice = v.find(x => /Meijia|美佳|Premium|Enhanced/i.test(x.name)) || v[0]; let d = 0; const e = () => { if (!d) { d = 1; clearTimeout(g); end() } }, g = setTimeout(e, 1500 + t.length * 330); u.onend = e; u.onerror = e; speechSynthesis.speak(u); speak.keep = u }
+  const fig = (b, id) => {
+    const all = b.parts.flatMap((p, i) => p.figs.map((f, j) => ({ p, f, n: `${i + 1}-${j + 1}` }))), k = all.findIndex(x => x.f.id === id); if (k < 0) return book(b)
+    const { p, f, n } = all[k], N = f.say.length, T = D.TYPES[f.type], go = d => { const x = all[k + d]; if (x) location.hash = b.id + '/' + x.f.id; else location.hash = b.id }
+    document.title = f.title; scrollTo(0, 0)
+    $.innerHTML = `<div class="fig"><header><button class="back" aria-label="回目錄">${UI.back}</button><span class="tag">圖 ${n}</span><b>${esc(f.title)}</b><span class="ty"><svg viewBox="-22 -20 44 40"><path d="${T[1]}" fill="none" stroke="currentColor" stroke-width="2"/></svg>${T[0]}</span></header><div class="stage" style="--r:${600 / f.h}">${D.render(f)}</div><div class="cap" aria-live="polite"></div><div class="dots">${f.say.map((_, i) => `<button aria-label="第 ${i + 1} 步"></button>`).join('')}</div><div class="ctl"><button data-a="snd" aria-label="聲音"></button><button data-a="prev" aria-label="上一步">${UI.prev}</button><button class="go" data-a="play" aria-label="播放"></button><button data-a="next" aria-label="下一步">${UI.next}</button><button data-a="cap" aria-label="顯示字">字</button><button data-a="info" aria-label="出處">i</button></div></div>`
+    const es = [...$.querySelectorAll('.stage .e')], dots = [...$.querySelectorAll('.dots button')], q = a => $.querySelector(`[data-a=${a}]`); let cur = 0, playing = true, tok = 0
+    const ui = () => { q('snd').innerHTML = snd ? UI.on : UI.off; q('snd').classList.toggle('on', snd); q('cap').classList.toggle('on', cap); q('play').innerHTML = playing ? UI.pause : UI.play; $.querySelector('.cap').textContent = cap ? f.say[cur - 1] || '' : '' }
+    const halt = () => { tok++; clearTimeout(timer); window.speechSynthesis?.cancel() }
+    const show = s => { const fw = s > cur; halt(); cur = s; es.forEach(e => { const a = +e.dataset.s, u = +e.dataset.u || 99, v = a <= s && s < u; e.classList.toggle('off', !v); e.classList.toggle('now', v && a === s && fw) }); dots.forEach((d, i) => d.classList.toggle('on', i < s)); if (s === N) { done.add(b.id + '/' + f.id); SS('done', [...done]) } ui()
+      const t = tok, nx = () => { if (t !== tok || !playing) return; if (cur < N) timer = setTimeout(() => t === tok && show(cur + 1), 450); else { playing = false; ui() } }; if (snd) speak(f.say[s - 1].replace(/（本文分析）/g, ''), nx); else if (playing) timer = setTimeout(nx, 1500) }
+    const step = d => { playing = false; const s = cur + d; if (s > N) go(1); else if (s < 1) go(-1); else show(s) }
+    const act = { snd: () => { snd = !snd; SS('snd', snd); if (snd) show(cur); else { halt(); if (playing) show(cur) } ui() }, prev: () => step(-1), next: () => step(1), cap: () => { cap = !cap; SS('cap', cap); ui() }, play: () => { if (playing) { playing = false; halt(); ui() } else { playing = true; if (cur >= N) cur = 0; show(cur + 1) } },
+      info: () => { playing = false; halt(); ui(); const i = b.info(p, f), d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div role="dialog" aria-modal="true" tabindex="-1">${esc(i.talk)}${i.src.map(s => `<small>${esc(s).replace(/https?:\/\/[^\s）)，、｜；。“”]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}</small>`).join('')}</div>`; d.onclick = e => { if (e.target === d) d.remove() }; $.append(d); d.firstChild.focus() } }
+    $.querySelectorAll('[data-a]').forEach(x => x.onclick = () => act[x.dataset.a]()); $.querySelector('.back').onclick = () => { location.hash = b.id + '//' + p.id }; $.querySelector('.stage').onclick = () => step(1); dots.forEach((d, i) => d.onclick = () => { playing = false; show(i + 1) })
+    let x0 = null; const st = $.querySelector('.stage'); st.ontouchstart = e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null }; st.ontouchend = e => { if (x0 == null) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) > 60) { e.preventDefault(); step(d < 0 ? 1 : -1) } }
+    const key = e => { if (e.key === 'Escape') { const s = $.querySelector('.sheet'); if (s) s.remove(); else $.querySelector('.back').click() } if ($.querySelector('.sheet')) return; if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); act.play() } }; addEventListener('keydown', key)
+    stopFig = () => { halt(); removeEventListener('keydown', key); stopFig = () => { } }; show(1)
+  }
+  const route = () => { stopFig(); const [b, f, p] = decodeURIComponent(location.hash.slice(1)).split('/'), B = find(b); if (!B) return shelf(), scrollTo(0, 0); f ? fig(B, f) : book(B, p) }
+  addEventListener('hashchange', route); addEventListener('visibilitychange', () => { if (document.hidden) window.speechSynthesis?.cancel() }); route()
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')
+})()

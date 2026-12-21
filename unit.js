@@ -3,7 +3,7 @@ const V2LV = [['problem', '情境', 'user'], ['structure', '結構', 'layers'], 
 /* 其餘主題要不要用自動轉換的圖解版：false＝直接開完整文字版（示範單元與新單元不受影響） */
 const AUTO_CONVERT = true
 const hasV2 = id => AUTO_CONVERT || !!(window.UNITS || {})[id] || (window.NEW_UNITS || []).some(u => u.id === id)
-const lvOf = id => { const t = byId(id); return t && t.figs ? V2LV.filter(([k]) => k === 'quiz' ? (t.quiz || []).length : k === 'interview' ? (t.interview || []).length : t.figs[k]) : V2LV }
+const lvOf = id => { const t = byId(id); if (t && t.tabs) return t.tabs; return t && t.figs ? V2LV.filter(([k]) => k === 'quiz' ? (t.quiz || []).length : k === 'interview' ? (t.interview || []).length : t.figs[k]) : V2LV }
 const LEARN = { ok: ['已學會', '#16A34A'], weak: ['不熟', '#F59E0B'], again: ['待複習', '#6366F1'] }
 const learnOf = id => store.get('learn2', {})[id]
 const setLearn = (id, v) => { const s = store.get('learn2', {}); if (s[id] === v) delete s[id]; else s[id] = v; store.set('learn2', s) }
@@ -22,7 +22,7 @@ function figPlayer(host, fig, t, opt = {}) {
   let mode = -1, k = -1, view = 0, mob = isMob(), shown = null
   const act = fig.type === 'act', code = fig.type === 'code' || fig.code, hasFig = !code || fig.frames[0].parts.length
   host.innerHTML = `<div class="fg ${code ? 'fgcode' : ''} ${act ? 'fgact' : ''}"><div class="bar2">${alts.length ? `<div class="sw" role="group" aria-label="正常或出錯"><button data-m="-1" aria-label="正常">✓${wd(' 正常')}</button>${fig.alts.map((a, i) => `<button class="e" data-m="${i}" aria-label="出錯：${esc(a.when)}">⚠${fig.alts.length > 1 ? `<i>${i + 1}</i>` : ''}${wd(' ' + esc(a.when))}</button>`).join('')}</div>` : '<span></span>'}${seq ? `<div class="sw vw"><button data-v="0" aria-label="案件圖"><svg viewBox="-36 -36 72 72">${DRAW.O.user}</svg>${wd('案件')}</button><button data-v="1" aria-label="時序圖"><svg viewBox="-36 -36 72 72">${DRAW.O.users}</svg>${wd('時序')}</button></div>` : ''}</div>
-    <div class="stage2">${hasFig ? '<div class="cvb"><div class="cv2"></div><button class="bigp" aria-label="播放">▶</button></div>' : ''}${code ? `<div class="cd2"><pre class="src2">${t.code.src.split('\n').map((l, i) => `<div data-l="${i + 1}"><i>${i + 1}</i><span>${esc(l) || ' '}</span></div>`).join('')}</pre><pre class="out2">${t.code.output.split('\n').map((l, i) => `<div data-o="${i + 1}"><span>${esc(l) || ' '}</span></div>`).join('')}</pre></div>` : ''}</div>
+    ${main.some(x => x.s.part) ? `<div class="p4" aria-label="議題、技術、爭點、演變">${[['ask', '議題'], ['gearp', '技術'], ['judge', '爭點'], ['signpost', '以後']].map(([a, n], i) => `<span data-p="${i + 1}">${artSvg(a)}<b>${n}</b></span>`).join('<i>›</i>')}</div>` : ''}<div class="stage2">${hasFig ? '<div class="cvb"><div class="cv2"></div><button class="bigp" aria-label="播放">▶</button></div>' : ''}${code ? `<div class="cd2"><pre class="src2">${t.code.src.split('\n').map((l, i) => `<div data-l="${i + 1}"><i>${i + 1}</i><span>${esc(l) || ' '}</span></div>`).join('')}</pre><pre class="out2">${t.code.output.split('\n').map((l, i) => `<div data-o="${i + 1}"><span>${esc(l) || ' '}</span></div>`).join('')}</pre></div>` : ''}</div>
     <div class="pop2" hidden></div>
     <div class="cap2"><div class="dots"></div><div class="tx2"><b></b><button class="mo">說明</button></div><p class="md" hidden></p>
       <div class="ctl2"><button data-c="slow" aria-pressed="false" aria-label="慢速" title="慢速">🐢</button><button data-c="say" aria-label="唸給我聽" title="唸給我聽">🔊</button><button data-c="prev" aria-label="上一步">‹</button><button data-c="play" class="pl" aria-label="播放">▶</button><button data-c="next" aria-label="下一步">›</button><button data-c="re" title="重播" aria-label="重播">↺</button></div></div>
@@ -58,6 +58,7 @@ function figPlayer(host, fig, t, opt = {}) {
     q('.cap2').classList.toggle('er', mode >= 0); const pages = x ? x.n : (S[0] || {}).n
     q('.dots').innerHTML = S.map((y, i) => `<button data-k="${i}" class="${i === k ? 'on' : i < k ? 'past' : ''} ${i && y.fi !== S[i - 1].fi ? 'gap' : ''}" aria-label="第 ${i + 1} 步">${i + 1}</button>`).join('') + (pages > 1 ? `<span class="pg">圖 ${x ? x.fi + 1 : 1}/${pages}</span>` : '')
     qa('.dots button').forEach(b => b.onclick = () => { halt(); show(+b.dataset.k) })
+    qa('.p4 [data-p]').forEach(e => e.classList.toggle('on', !!x && mode < 0 && +e.dataset.p === x.s.part))
     q('[data-c=prev]').disabled = k < 0; q('[data-c=next]').disabled = k >= S.length - 1; pbSet()
     qa('[data-m]').forEach(b => b.classList.toggle('on', +b.dataset.m === mode)); qa('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === view)); if (alts.length) q('.sw').style.visibility = view ? 'hidden' : ''
     follow()
@@ -123,6 +124,7 @@ function interviewView(host, t, u) {
     host.querySelector('.ch').onclick = () => { i = (i + 1) % t.interview.length; draw() } }
   draw()
 }
+/* 課程用網址可含連字號 */
 function unitPage(id, lv) {
   stop(); if (v2cleanup) v2cleanup()
   const t = byId(id); if (!t) return mapPage()
@@ -130,8 +132,8 @@ function unitPage(id, lv) {
   const LS = lvOf(id)
   if (lv === 'relations') lv = 'quiz'; if (!LS.some(x => x[0] === lv)) lv = LS[0][0]
   markSeen(id, lv); const u = V2.unit(t), li = LS.findIndex(x => x[0] === lv), sn = seen()[id] || [], [dk, dm] = domOf(id), f = fav().includes(id)
-  $('#app').innerHTML = topbar('') + `<main class="wrap u2" style="--c:${dm.c}"><div class="uh"><div><a href="#/d/${dk}">‹${wd(' ' + esc(dm.t))}</a><h1>${esc(t.title)}</h1></div><button id="fv" class="${f ? 'on' : ''}" aria-label="收藏">${f ? '★' : '☆'}</button></div>
-    <nav class="lnv">${LS.map(([k, n, ic], i) => `<a href="#/t/${id}/${k}" class="${k === lv ? 'on' : ''} ${sn.includes(k) ? 'seen' : ''}" ${k === lv ? 'aria-current="page"' : ''} aria-label="${n}"><svg viewBox="-36 -36 72 72">${DRAW.O[ic]}</svg><span>${n}</span></a>`).join('')}</nav>
+  $('#app').innerHTML = topbar('') + `<main class="wrap u2" style="--c:${dm.c}"><div class="uh"><div><a href="${t.course ? '#/c' : t.course ? '#/c' : '#/d/' + dk}">‹${wd(' ' + esc(dm.t))}</a><h1>${esc(t.title)}</h1></div><button id="fv" class="${f ? 'on' : ''}" aria-label="收藏">${f ? '★' : '☆'}</button></div>
+    <nav class="lnv">${LS.map(([k, n, ic], i) => `<a href="#/t/${id}/${k}" class="${k === lv ? 'on' : ''} ${sn.includes(k) ? 'seen' : ''}" ${k === lv ? 'aria-current="page"' : ''} aria-label="${n}">${DRAW.O[ic] ? `<svg viewBox="-36 -36 72 72">${DRAW.O[ic]}</svg>` : artSvg(ic)}<span>${n}</span></a>`).join('')}</nav>
     <section id="lb"></section>
     <div class="fn"><a ${li ? `href="#/t/${id}/${LS[li - 1][0]}"` : 'class="hid"'} aria-label="上一張">‹${wd(' 上一張')}</a>${t.figs ? '<span></span>' : `<a class="old" href="#/x/${id}/${lv === 'quiz' ? 'relations' : lv}">完整文字版</a>`}<a class="pri" aria-label="下一張" href="${li < LS.length - 1 ? `#/t/${id}/${LS[li + 1][0]}` : '#/d/' + dk}">${li < LS.length - 1 ? wd('下一張 ') + '›' : wd('回目錄 ') + '✓'}</a></div></main>`
   bindSearch(); $('#fv').onclick = () => { const F = fav(); store.set('fav', F.includes(id) ? F.filter(x => x !== id) : [...F, id]); const on = fav().includes(id), b = $('#fv'); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on) }
