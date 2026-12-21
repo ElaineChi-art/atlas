@@ -57,3 +57,13 @@ footer{margin-top:44px;font-size:13px;color:var(--g);line-height:1.8}
 .nxt{display:block;background:var(--a);color:#fff;text-decoration:none;font-size:21px;font-weight:700;padding:16px 20px;border-radius:4px}.nxt small{display:block;font-size:14px;font-weight:500}
 @media(max-width:860px){.whole,.open{grid-template-columns:minmax(0,1fr);gap:18px}.mapbox,.mini,.cm{padding:8px 4px}.mapbox .lead,.mini .lead{padding:0 8px}.open>div:last-child{order:-1}.mini{max-width:330px;margin:0 auto;width:100%}.pos{padding:7px 10px}}
 @media(min-width:1000px){.bookish{grid-template-rows:auto auto auto auto auto auto 1fr auto}.bookish .pos{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:7px 28px}.bookish .pos div{width:520px}.bookish .pos p{margin:0}.bookish .stage.v2{grid-row:3/8}.bookish .stage.v2 svg{width:min(100%,calc((100dvh - 225px)*var(--r)),900px)}}
+
+/* 帶路 */
+.cm+.run{margin:12px 0 0}.tick{pointer-events:none}
+.tour{height:100dvh;min-height:0;overflow:hidden}.tour .stage{overflow:hidden}.tour .stage svg{width:min(100%,calc((100dvh - 345px)*var(--r)))}
+.tour .cap{min-height:92px;line-height:1.5;max-width:760px;margin:0 auto}.tour .cap b{display:block;font-size:1.15em;color:var(--a)}.tour .cap span{font-weight:500}
+.dots button.at::before{background:var(--k)}
+.hit.cur{animation:pu 1.2s ease-in-out infinite}@keyframes pu{50%{opacity:.82}}
+.tour .cm .hit.cur rect,.tour .stage .hit.cur rect{fill:var(--a);stroke:var(--a)}.tour .stage .hit.cur text{fill:#fff}
+.zin{transition:transform .42s ease-in,opacity .42s;transform:scale(2.6);opacity:0}.zout{animation:zo .5s ease-out both}@keyframes zo{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.hit.cur,.zout{animation:none}.zin{transition:none;transform:none}}
