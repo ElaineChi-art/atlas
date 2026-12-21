@@ -67,3 +67,4 @@ footer{margin-top:44px;font-size:13px;color:var(--g);line-height:1.8}
 .tour .cm .hit.cur rect,.tour .stage .hit.cur rect{fill:var(--a);stroke:var(--a)}.tour .stage .hit.cur text{fill:#fff}
 .zin{transition:transform .42s ease-in,opacity .42s;transform:scale(2.6);opacity:0}.zout{animation:zo .5s ease-out both}@keyframes zo{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.hit.cur,.zout{animation:none}.zin{transition:none;transform:none}}
+.cap.qa:empty{display:none}
