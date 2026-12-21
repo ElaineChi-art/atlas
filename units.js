@@ -54,9 +54,9 @@
       interview: { key: 'interview', type: 'flow', title: '指著圖講 30 秒', src: ['同「一句 SQL 的旅程」'], alts: [], frames: [{ parts: [n('p', '剖析', 'search', 'process', 0, 0), n('o', '最佳化', 'split', 'decision', 1, 0), n('x', '執行', 'gear', 'process', 2, 0), n('r', '結果', 'table', 'data', 3, 0)], links: [e('p', 'o'), e('o', 'x'), e('x', 'r')],
           steps: [s('先檢查', '剖析器檢查文法和表欄位，產生語法樹。', ['p']), s('再選路', '最佳化器估算成本，挑最便宜的執行計畫。', ['p', 'o'], ['p>o']), s('最後拿', '執行器照計畫取資料並回傳結果。', ['o', 'x', 'r'], ['o>x', 'x>r'])] }] },
     }, quiz: [
-      { q: '找「台北」，哪個快？', opts: [{ t: '翻目錄', icon: 'drawers' }, { t: '整架翻', icon: 'shelf' }], ans: 0, see: 'problem' },
-      { q: 'SQL 打錯字，停在哪？', opts: [{ t: '報表', icon: 'chart' }, { t: '剖析', icon: 'search' }, { t: '資料表', icon: 'db' }], ans: 1, see: 'flow' },
-      { q: '兩張表靠什麼相連？', opts: [{ t: '金額', icon: 'money' }, { t: '城市', icon: 'globe' }, { t: '編號', icon: 'key' }], ans: 2, see: 'deep' },
+      { q: '找書，哪個快？', pic: ['askbook', 'bolt', '?'], opts: [{ t: '翻目錄', d: 'cab' }, { t: '整架翻', d: 'books' }], ans: 0, see: 'problem' },
+      { q: 'SQL 打錯字，停在哪？', pic: ['askbad', '→', '?'], opts: [{ t: '報表', d: 'screen' }, { t: '剖析', d: 'gate' }, { t: '資料表', d: 'store' }], ans: 1, see: 'flow' },
+      { q: '兩張表靠什麼相連？', pic: ['c1', '?', 'o1'], opts: [{ t: '金額', d: 'coins' }, { t: '城市', d: 'cap' }, { t: '編號', d: 'shape' }], ans: 2, see: 'deep' },
     ] }
   }
 
@@ -99,9 +99,9 @@
       interview: { key: 'interview', type: 'flow', title: '指著圖講 30 秒', src: ['同「從資料到上線」'], alts: [], frames: [{ parts: [n('k', '切開', 'split', 'process', 0, 0), n('c', '輪流考', 'grid', 'process', 1, 0), n('g', '挑最好', 'filter', 'decision', 2, 0), n('t', '考一次', 'exam', 'store', 3, 0)], links: [e('k', 'c'), e('c', 'g'), e('g', 't')],
           steps: [s('先鎖考卷', '先切出測試集。', ['k']), s('練習中挑', '在訓練集用交叉驗證與網格搜尋挑超參數。', ['k', 'c', 'g'], ['k>c', 'c>g']), s('最後才考', '最後只用一次測試集評估，並先和簡單基準比。', ['g', 't'], ['g>t'])] }] },
     }, quiz: [
-      { q: '哪個在背答案？', opts: [{ t: '甲', fit: 0 }, { t: '乙', fit: 3 }, { t: '丙', fit: 9 }], ans: 2, see: 'deep' },
-      { q: '哪份只能用一次？', opts: [{ t: '作業', icon: 'homework' }, { t: '正式考', icon: 'exam' }, { t: '模擬考', icon: 'mock' }], ans: 1, see: 'problem' },
-      { q: '這是怎麼了？', bars: [['訓練', .98], ['測試', .74]], opts: [{ t: '背答案', icon: 'homework' }, { t: '太簡單', icon: 'file' }, { t: '剛好', icon: 'target' }], ans: 0, see: 'deep', src: A + '・第9章' },
+      { q: '作業全對、新題不會，是哪一條線？', pic: ['pile', 'pupil_good', '｜', 'star', 'pupil_bad'], opts: [{ t: '甲', fit: 0 }, { t: '乙', fit: 3 }, { t: '丙', fit: 9 }], ans: 2, see: 'deep' },
+      { q: '哪份只能用一次？', pic: ['once', '?'], opts: [{ t: '作業', d: 'pile' }, { t: '正式考', d: 'safe' }, { t: '模擬考', d: 'mock' }], ans: 1, see: 'problem' },
+      { q: '作業 .98、新題 .74，這是怎麼了？', pic: ['pile', 'g98', '｜', 'star', 'g74'], bars: [['訓練', .98], ['測試', .74]], opts: [{ t: '背答案', fit: 9 }, { t: '太簡單', fit: 0 }, { t: '剛好', fit: 3 }], ans: 0, see: 'deep', src: A + '・第9章' },
     ] }
   }
 })()
