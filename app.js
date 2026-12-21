@@ -17,12 +17,13 @@ const T = () => window.TOPICS, byId = id => TOPICS.find(t => t.id === id)
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('vta_' + k)) ?? d } catch { return d } }, set: (k, v) => localStorage.setItem('vta_' + k, JSON.stringify(v)) }
 const seen = () => store.get('seen', {}), fav = () => store.get('fav', [])
 const markSeen = (id, lv) => { const s = seen(); s[id] = [...new Set([...(s[id] || []), lv])]; store.set('seen', s) }
-const prog = id => { const s = seen()[id] || []; return s.length / LV.length }
+const V2K = ['problem', 'structure', 'flow', 'deep', 'case', 'code', 'interview', 'quiz']
+const prog = id => (seen()[id] || []).filter(k => V2K.includes(k)).length / 8
 let timer = null
 const stop = () => { clearInterval(timer); timer = null }
 
 function topbar(cur) {
-  const nav = [['#/', 'map', '知識地圖'], ['#/project', 'proj', '總專案'], ['#/books', 'books', '書庫'], ['#/learn', 'learn', '學習中心'], ['#/interview', 'iv', '面試模式'], ['#/ref', 'ref', '怎麼畫的']]
+  const nav = [['#/', 'map', '目錄'], ['#/project', 'proj', '總專案'], ['#/books', 'books', '書庫'], ['#/learn', 'learn', '學習中心'], ['#/interview', 'iv', '面試模式'], ['#/ref', 'ref', '怎麼畫的']]
   return `<header class="top"><a class="logo" href="#/"><i></i><span>Visual Tech Atlas<small>視覺化技術知識庫</small></span></a>
     <div class="gs"><input id="gs" placeholder="搜尋技術（中英皆可）：SQL、梯度下降、attention、OAuth…" autocomplete="off"><div id="gsr" class="gsr"></div></div>
     <nav>${nav.map(n => `<a href="${n[0]}" class="${cur === n[1] ? 'on' : ''}">${n[2]}</a>`).join('')}</nav></header>`
@@ -32,31 +33,36 @@ function bindSearch() {
   i.oninput = () => {
     const q = i.value.trim().toLowerCase(); if (!q) { r.innerHTML = ''; return }
     const hit = T().map(t => { const hay = [t.title, t.en, ...(t.terms || []).flatMap(x => [x.zh, x.en]), ...(t.books || [])].join(' ').toLowerCase(); return [t, hay.includes(q) ? (t.title.toLowerCase().includes(q) || t.en.toLowerCase().includes(q) ? 2 : 1) : 0] }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 8)
-    r.innerHTML = hit.length ? hit.map(([t]) => `<a href="#/t/${t.id}/flow"><b style="background:${DOMAINS[t.domain].c}"></b><span>${esc(t.title)}<small>${esc(t.en)}・${esc(DOMAINS[t.domain].t)}</small></span></a>`).join('') : '<div class="none">找不到，換個說法試試</div>'
+    r.innerHTML = hit.length ? hit.map(([t]) => `<a href="#/t/${t.id}/problem"><b style="background:${domOf(t.id)[1].c}"></b><span>${esc(t.title)}<small>${esc(t.en)}・${esc(domOf(t.id)[1].t)}</small></span></a>`).join('') : '<div class="none">找不到，換個說法試試</div>'
   }
   i.onkeydown = e => { if (e.key === 'Enter') { const a = r.querySelector('a'); if (a) location.hash = a.getAttribute('href') } if (e.key === 'Escape') { i.value = ''; r.innerHTML = '' } }
 }
 
-/* ── 知識地圖：每個領域是一條「學習路線」（像捷運圖），站＝主題，依先備關係排好順序 ── */
-function mapPage() {
-  stop()
-  const doms = Object.keys(DOMAINS).filter(d => T().some(t => t.domain === d)), f = fav()
-  const order = d => { const ts = T().filter(t => t.domain === d), out = [], vis = new Set()
-    const go = t => { if (vis.has(t.id)) return; vis.add(t.id); (t.relations || []).filter(r => r.type === '先備').map(r => byId(r.to)).filter(x => x && x.domain === d).forEach(go); out.push(t) }
-    ts.forEach(go); return out }
-  const total = T().length, done = T().filter(t => prog(t.id) >= 1).length, nb = new Set(T().flatMap(t => t.books || [])).size
-  const ring = (p, c) => `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="rb"/><circle cx="18" cy="18" r="15" class="rv" style="stroke:${c}" stroke-dasharray="${(p * 94.2).toFixed(1)} 94.2" transform="rotate(-90 18 18)"/></svg>`
-  const card = d => { const D = DOMAINS[d], ts = order(d), dp = ts.reduce((a, t) => a + prog(t.id), 0) / ts.length
-    return `<section class="line" id="d-${d}" style="--c:${D.c}"><header><span class="lb">${esc(D.t)}</span><small>${esc(D.en)}</small><em>${ts.length} 站・${Math.round(dp * 100)}%</em></header>
-      <ol>${ts.map((t, i) => { const pre = (t.relations || []).filter(r => r.type === '先備').map(r => byId(r.to)).filter(x => x && x.domain !== d)
-        return `<li><a href="#/t/${t.id}/problem"><span class="st">${ring(prog(t.id), D.c)}<b>${i + 1}</b></span><span class="tx"><strong>${esc(t.title)}${f.includes(t.id) ? ' <i class="fv">★</i>' : ''}</strong><small>${esc(t.en)}</small>${pre.length ? `<span class="xf">轉乘：先學 ${pre.map(x => esc(x.title)).join('、')}</span>` : ''}</span></a></li>` }).join('')}</ol></section>` }
-  $('#app').innerHTML = topbar('map') + `<main class="wrap"><section class="hero"><div><h1>資訊技術總知識地圖</h1>
-    <p>${total} 個技術、來自 ${nb} 本書。每個領域是一條學習路線，照站號由淺到深；「轉乘」表示要先學別條線的哪一站。點任一站，從「解決什麼問題」看到「面試怎麼答」。</p></div>
-    <div class="stat"><b>${done}</b>/${total}<small>主題學完</small></div></section>
-    <nav class="dnav">${doms.map(d => `<a href="javascript:void 0" data-go="${d}" style="--c:${DOMAINS[d].c}"><i></i>${DOMAINS[d].t}</a>`).join('')}<a class="pj" href="#/project">看全部串成一個產品 →</a></nav>
-    <div class="lines">${doms.map(card).join('')}</div></main>`
-  bindSearch()
-  $$('[data-go]').forEach(a => a.onclick = () => document.getElementById('d-' + a.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' }))
+/* ── 目錄：12 大領域＋應用篇（只當索引） ── */
+const DOM2 = [
+  ['cs', '電腦基礎', 'cpu', '#64748B', 'mcu-peripherals rtos signal-processing'],
+  ['prog', '寫程式', 'code', '#0EA5E9', 'python-basics html-css-layout js-dom-events'],
+  ['algo', '資料結構與演算法', 'split', '#A855F7', 'genetic-algorithm', '只讀過一本相關的書'],
+  ['db', '資料庫與 SQL', 'db', '#8B5CF6', 'er-normalization sql-query nosql-store'],
+  ['net', '電腦網路', 'globe', '#0284C7', 'networking mqtt-iot-cloud'],
+  ['se', '軟體工程', 'gear', '#475569', 'sdlc requirements-uml cicd-testing scrum project-management'],
+  ['sysd', '系統設計', 'server', '#3B82F6', 'api-services cloud-models deploy-ops messaging-streaming browser-storage-pwa mobile-app platform-integration cad-mechanism-sim'],
+  ['de', '資料工程', 'queue', '#14B8A6', 'web-crawler data-cleaning data-architecture hadoop-mapreduce spark workflow-scheduling data-visualization'],
+  ['ml', 'AI 與機器學習', 'target', '#EC4899', 'ml-workflow supervised-models ensemble-imbalanced unsupervised-learning probabilistic-models reinforcement-learning model-deployment'],
+  ['dl', '深度學習', 'brain', '#DB2777', 'neural-net-training cnn rnn-lstm image-processing object-detection ocr-plate face-landmarks avatar-pipeline'],
+  ['gen', '生成式 AI', 'msg', '#F43F5E', 'word-embedding seq2seq-attention transformer llm-pretrain-finetune rag agent-graph'],
+  ['sec', '資安與區塊鏈', 'shield', '#16A34A', 'secure-coding crypto-basics hash-chain-consensus wallet-keys smart-contract-dapp'],
+  ['app', '應用篇', 'money', '#B45309', 'technical-indicators backtesting factor-investing trading-automation investing-plan market-validation experiment-growth mis-strategy learning-science patent-search-dd patent-valuation patent-sep'],
+].map(([k, t, icon, c, ids, note]) => [k, { t, icon, c, ids: ids.split(' '), note }])
+const domOf = id => DOM2.find(([, d]) => d.ids.includes(id)) || DOM2.at(-1)
+const dot2 = id => { const l = learnOf(id), p = prog(id); return l ? `<i class="ld" style="--k:${LEARN[l][1]}" title="${LEARN[l][0]}"></i>` : p ? '<i class="ld half" title="看過一部分"></i>' : '' }
+function mapPage(go) {
+  stop(); const done = T().filter(t => learnOf(t.id) === 'ok').length
+  $('#app').innerHTML = topbar('map') + `<main class="wrap"><section class="hero h2o"><div><h1>選一站，看圖學</h1><div class="demo">${['sql-query', 'ml-workflow'].map(i => `<a href="#/t/${i}/problem">▶ ${esc(byId(i).title)}</a>`).join('')}</div></div><div class="stat"><b>${done}</b>/${T().length}<small>已學會</small></div></section>
+    <div class="lg2">${Object.values(LEARN).map(([n, c]) => `<span><i class="ld" style="--k:${c}"></i>${n}</span>`).join('')}</div>
+    <div class="d2">${DOM2.map(([k, d], i) => `<section id="d-${k}" style="--c:${d.c}"><header><svg viewBox="-38 -38 76 76">${DRAW.O[d.icon]}</svg><h2><small>${k === 'app' ? '應用' : i + 1}</small>${d.t}</h2></header><ol>${d.ids.map(byId).filter(Boolean).map(t => `<li><a href="#/t/${t.id}/problem">${esc(t.title)}${dot2(t.id)}</a></li>`).join('')}</ol>${d.note ? `<p>${d.note}</p>` : ''}</section>`).join('')}</div>
+    <a class="pj2" href="#/project">總複習：全部串成一個產品 →</a></main>`
+  bindSearch(); const e = go && document.getElementById('d-' + go); if (e) e.scrollIntoView({ block: 'start' }); else scrollTo(0, 0)
 }
 
 /* ── 圖播放器（結構圖、流程、底層、案件都用它） ── */
@@ -91,21 +97,21 @@ function player(host, D, opt = {}) {
   show(-1)
 }
 
-/* ── 主題頁：8 層 ── */
+/* ── 主題頁：完整文字版（原始內容，原樣保留） ── */
 function topicPage(id, lv) {
   stop()
   const t = byId(id); if (!t) return mapPage()
-  lv = LV.some(x => x[0] === lv) ? lv : 'problem'; markSeen(id, lv)
+  lv = LV.some(x => x[0] === lv) ? lv : 'problem'; 
   const D = DOMAINS[t.domain], f = fav().includes(id), li = LV.findIndex(x => x[0] === lv)
   const has = k => k === 'relations' ? (t.relations || []).length : k === 'interview' ? (t.interview || []).length : !!t[k]
   $('#app').innerHTML = topbar('') + `<main class="wrap topic">
-    <div class="thead" style="--c:${D.c}"><div><a href="#/" class="crumb">知識地圖</a><span class="crumb"> › ${esc(D.t)}</span>
+    <div class="thead" style="--c:${D.c}"><div><a href="#/t/${id}/${lv === 'relations' ? 'quiz' : lv}" class="crumb">‹ 回圖解版</a><span class="crumb"> › ${esc(D.t)}</span>
       <h1>${esc(t.title)} <span>${esc(t.en)}</span></h1>
       <details class="srcd"><summary>📘 依據 ${(t.sources || []).length} 個出處：${esc([...new Set((t.sources || []).map(s => s.book.split(/[：:（(]/)[0]))].join('、'))}<em>看頁碼</em></summary><div class="srcs">${(t.sources || []).map(s => `<span title="出處">📘 ${esc(s.book)}${s.where ? '・' + esc(s.where) : ''}</span>`).join('')}</div></details></div>
       <button id="fv" class="fv ${f ? 'on' : ''}">${f ? '★ 已收藏' : '☆ 收藏'}</button></div>
-    <div class="tlayout"><nav class="lvnav">${LV.map(([k, n, s], i) => `<a href="#/t/${id}/${k}" class="${k === lv ? 'on' : ''} ${(seen()[id] || []).includes(k) ? 'seen' : ''} ${has(k) ? '' : 'na'}"><b>${n.slice(0, 2)}</b><span>${n.slice(3)}<small>${s}</small></span></a>`).join('')}</nav>
+    <div class="tlayout"><nav class="lvnav">${LV.map(([k, n, s], i) => `<a href="#/x/${id}/${k}" class="${k === lv ? 'on' : ''} ${(seen()[id] || []).includes(k) ? 'seen' : ''} ${has(k) ? '' : 'na'}"><b>${n.slice(0, 2)}</b><span>${n.slice(3)}<small>${s}</small></span></a>`).join('')}</nav>
       <section class="lvbody" id="lb"></section></div>
-    <div class="lvnext">${li > 0 ? `<a href="#/t/${id}/${LV[li - 1][0]}">← ${LV[li - 1][1]}</a>` : '<span></span>'}${li < LV.length - 1 ? `<a class="pri" href="#/t/${id}/${LV[li + 1][0]}">下一層：${LV[li + 1][1]} →</a>` : `<a class="pri" href="#/learn">回學習中心 →</a>`}</div></main>`
+    <div class="lvnext">${li > 0 ? `<a href="#/x/${id}/${LV[li - 1][0]}">← ${LV[li - 1][1]}</a>` : '<span></span>'}${li < LV.length - 1 ? `<a class="pri" href="#/x/${id}/${LV[li + 1][0]}">下一層：${LV[li + 1][1]} →</a>` : `<a class="pri" href="#/learn">回學習中心 →</a>`}</div></main>`
   bindSearch()
   $('#fv').onclick = () => { const F = fav(); store.set('fav', F.includes(id) ? F.filter(x => x !== id) : [...F, id]); topicPage(id, lv) }
   const lb = $('#lb')
@@ -135,7 +141,7 @@ function topicPage(id, lv) {
       <rect x="${cx - 95}" y="${cy - 32}" width="190" height="64" rx="18" class="me" style="--c:${D.c}"/><text x="${cx}" y="${cy + 6}" class="rn me">${esc(t.title)}</text></svg></div>
       <ul class="rlist">${R.map(r => `<li><b class="tg ${r.type}">${esc(types[r.type] || r.type)}</b><a href="#/t/${r.to}/problem">${esc(byId(r.to).title)}</a>：${esc(r.say || '')}</li>`).join('')}</ul>`
   } else if (lv === 'interview') {
-    lb.innerHTML = `<h2>面試怎麼回答<small>先自己想，再按「看答案」；答案旁有對應的圖</small></h2>${t.interview.map((x, i) => `<div class="iv"><div class="q"><b>Q${i + 1}</b>${esc(x.q)}</div><button class="rv">看答案</button><div class="a" hidden>${esc(x.a)}${x.see ? ` <a href="#/t/${id}/${x.see}">看圖 →</a>` : ''}</div></div>`).join('')}`
+    lb.innerHTML = `<h2>面試怎麼回答<small>先自己想，再按「看答案」；答案旁有對應的圖</small></h2>${t.interview.map((x, i) => `<div class="iv"><div class="q"><b>Q${i + 1}</b>${esc(x.q)}</div><button class="rv">看答案</button><div class="a" hidden>${esc(x.a)}${x.see ? ` <a href="#/x/${id}/${x.see}">看圖 →</a>` : ''}</div></div>`).join('')}`
     $$('.rv').forEach(b => b.onclick = () => { b.nextElementSibling.hidden = false; b.remove() })
   }
   scrollTo(0, 0)
@@ -153,18 +159,13 @@ function booksPage() {
   bindSearch()
 }
 
-/* ── 學習中心：進度、收藏、學習路徑（依先備關係排序） ── */
+/* ── 學習中心：已學會／不熟／待複習（存在這台裝置） ── */
 function learnPage() {
-  stop()
-  const order = [], vis = new Set()
-  const visit = t => { if (vis.has(t.id)) return; vis.add(t.id); (t.relations || []).filter(r => r.type === '先備').forEach(r => byId(r.to) && visit(byId(r.to))); order.push(t) }
-  T().forEach(visit)
-  const F = fav().map(byId).filter(Boolean)
-  const next = order.find(t => prog(t.id) < 1)
-  $('#app').innerHTML = topbar('learn') + `<main class="wrap"><section class="hero"><div><h1>學習中心</h1><p>照「先備知識」排好的順序，一個一個學。每個主題看完 8 層就算學完（記在這台裝置）。</p></div>
-    ${next ? `<a class="go" href="#/t/${next.id}/problem">繼續學：${esc(next.title)} →</a>` : ''}</section>
-    ${F.length ? `<h2 class="h2">★ 我的收藏</h2><div class="path">${F.map(t => pill(t)).join('')}</div>` : ''}
-    <h2 class="h2">學習路徑（由淺到深）</h2><ol class="lpath">${order.map((t, i) => `<li><span class="no">${i + 1}</span>${pill(t)}<span class="bar"><i style="width:${prog(t.id) * 100}%;background:${DOMAINS[t.domain].c}"></i></span><span class="pc">${Math.round(prog(t.id) * 8)}/8</span></li>`).join('')}</ol></main>`
+  stop(); const Q = store.get('quiz2', {}), of = k => T().filter(t => learnOf(t.id) === k), F = fav().map(byId).filter(Boolean)
+  const doing = T().filter(t => !learnOf(t.id) && prog(t.id) > 0), next = doing[0] || DOM2.flatMap(([, d]) => d.ids.map(byId)).find(t => t && !learnOf(t.id))
+  const box = (n, c, L, em) => `<section class="lb2" style="--c:${c}"><h2>${n}<b>${L.length}</b></h2>${L.map(t => `<a href="#/t/${t.id}/problem">${esc(t.title)}<small>${Q[t.id] ? '測驗 ' + Q[t.id] : Math.round(prog(t.id) * 8) + '/8'}</small></a>`).join('') || `<p>${em}</p>`}</section>`
+  $('#app').innerHTML = topbar('learn') + `<main class="wrap"><section class="hero h2o"><h1>我的進度</h1>${next ? `<a class="go" href="#/t/${next.id}/problem">繼續：${esc(next.title)} →</a>` : ''}</section>
+    <div class="lbs">${box(...LEARN.again, of('again'), '沒有')}${box(...LEARN.weak, of('weak'), '沒有')}${box('看到一半', '#0EA5E9', doing, '沒有')}${box(...LEARN.ok, of('ok'), '做完小測驗就會出現')}${F.length ? box('★ 收藏', '#EAB308', F, '') : ''}</div></main>`
   bindSearch()
 }
 const pill = t => `<a class="pill" href="#/t/${t.id}/problem" style="--c:${DOMAINS[t.domain].c}">${esc(t.title)}<small>${esc(DOMAINS[t.domain].t)}</small></a>`
@@ -219,7 +220,11 @@ function projectPage() {
 function route() {
   const h = decodeURIComponent(location.hash)
   const m = h.match(/^#\/t\/([^/]+)\/?(\w*)/)
-  if (m) topicPage(m[1], m[2])
+  const o = h.match(/^#\/x\/([^/]+)\/?(\w*)/), g = h.match(/^#\/d\/(\w+)/)
+  if (v2cleanup) v2cleanup()
+  if (m) unitPage(m[1], m[2])
+  else if (o) topicPage(o[1], o[2])
+  else if (g) mapPage(g[1])
   else if (h === '#/books') booksPage()
   else if (h === '#/learn') learnPage()
   else if (h === '#/interview') ivPage()

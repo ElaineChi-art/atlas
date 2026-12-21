@@ -1,0 +1,122 @@
+/* Atlas 2.0 單元頁：圖＋共用播放器＋小測驗。使用 app.js 的 topbar、byId、store、esc 等 */
+const V2LV = [['problem', '情境', 'user'], ['structure', '結構', 'layers'], ['flow', '流程', 'split'], ['deep', '底層', 'search'], ['case', '案件', 'file'], ['code', '程式', 'code'], ['interview', '面試', 'msg'], ['quiz', '測驗', 'check']]
+const LEARN = { ok: ['已學會', '#16A34A'], weak: ['不熟', '#F59E0B'], again: ['待複習', '#6366F1'] }
+const learnOf = id => store.get('learn2', {})[id]
+const setLearn = (id, v) => { const s = store.get('learn2', {}); if (s[id] === v) delete s[id]; else s[id] = v; store.set('learn2', s) }
+const isMob = () => innerWidth < 760
+let v2cleanup = null, slow = false
+
+/* 共用播放器：播放／暫停／逐步／重播／慢速／正常↔出錯／點物件展開 */
+function figPlayer(host, fig, t, opt = {}) {
+  stop(); if (v2cleanup) v2cleanup()
+  const src = opt.src || fig.src || t.sources.map(s => s.book + (s.where ? '・' + s.where : ''))
+  const flat = fr => fr.flatMap((f, fi) => { let b = 0; for (let i = 0; i < fi; i++) b += new Set(fr[i].steps.flatMap(s => s.on)).size; return f.steps.map(s => ({ f, fi, b, s, n: fr.length })) })
+  const main = flat(fig.frames), alts = fig.alts.map(a => flat(a.frames)), seq = (fig.views || [])[0]
+  let mode = -1, k = -1, view = 0, mob = isMob(), shown = null
+  const code = fig.type === 'code', hasFig = !code || fig.frames[0].parts.length
+  host.innerHTML = `<div class="fg ${code ? 'fgcode' : ''}"><div class="bar2">${alts.length ? `<div class="sw" role="group" aria-label="正常或出錯"><button data-m="-1">✓ 正常</button>${fig.alts.map((a, i) => `<button class="e" data-m="${i}">⚠ ${esc(a.when)}</button>`).join('')}</div>` : '<span></span>'}${seq ? '<div class="sw vw"><button data-v="0">案件</button><button data-v="1">時序</button></div>' : ''}</div>
+    <div class="stage2">${hasFig ? '<div class="cv2"></div>' : ''}${code ? `<div class="cd2"><pre class="src2">${t.code.src.split('\n').map((l, i) => `<div data-l="${i + 1}"><i>${i + 1}</i>${esc(l) || ' '}</div>`).join('')}</pre><pre class="out2">${t.code.output.split('\n').map((l, i) => `<div data-o="${i + 1}">${esc(l) || ' '}</div>`).join('')}</pre></div>` : ''}</div>
+    <div class="pop2" hidden></div>
+    <div class="cap2"><div class="dots"></div><div class="tx2"><b></b><button class="mo">說明</button></div><p class="md" hidden></p>
+      <div class="ctl2"><button data-c="slow" aria-pressed="false" title="慢速">慢速</button><button data-c="prev" aria-label="上一步">‹</button><button data-c="play" class="pl" aria-label="播放">▶</button><button data-c="next" aria-label="下一步">›</button><button data-c="re" title="重播" aria-label="重播">↺</button></div></div>
+    <details class="sr2"><summary>📘 來源</summary><div>${src.map(s => `<p>${esc(s)}</p>`).join('')}${fig.note ? `<p class="unc">⚠ ${esc(fig.note)}</p>` : ''}</div></details></div>`
+  const q = s => host.querySelector(s), qa = s => [...host.querySelectorAll(s)], cv = q('.cv2')
+  const list = () => view ? seq.steps.map(s => ({ s: { cap: s.cap, more: `${seq.actors.find(a => a.id === s.from).label} → ${seq.actors.find(a => a.id === s.to).label}：${s.cap}` }, n: 1, fi: 0 })) : mode < 0 ? main : alts[mode]
+  let moreOpen = false
+  function draw(x) {
+    if (!cv) return
+    if (view) { cv.innerHTML = V2.svgSeq(seq, k, mob) }
+    else if (fig.type === 'comic') { if (shown !== 'c' + mob) { cv.innerHTML = V2.svgComic(fig.panels, mob); shown = 'c' + mob } }
+    else { const f = x ? x.f : (mode < 0 ? main : alts[mode])[0].f, key = f; if (shown !== key) { cv.innerHTML = V2.svgFrame(fig.type === 'code' ? 'flow' : fig.type, f, mob, { title: fig.title, base: x ? x.b : 0 }); shown = key } }
+    bindObj()
+  }
+  function show(i) {
+    const S = list(); k = Math.max(-1, Math.min(S.length - 1, i)); const x = S[k]
+    draw(x); q('.pop2').hidden = true
+    const sv = cv && cv.querySelector('svg')
+    if (sv && !view) {
+      sv.classList.toggle('step', !!x); const on = new Set(x ? x.s.on : []), fl = new Set(x ? x.s.flow : [])
+      const past = new Set(S.slice(0, Math.max(0, k)).filter(y => !x || y.f === x.f).flatMap(y => y.s.on))
+      sv.querySelectorAll('.ob').forEach(g => { g.classList.toggle('on', on.has(g.dataset.n)); g.classList.toggle('past', past.has(g.dataset.n) && !on.has(g.dataset.n)); g.classList.toggle('seen2', past.has(g.dataset.n)) })
+      sv.querySelectorAll('[data-e]').forEach(g => g.classList.toggle('on', fl.has(g.dataset.e)))
+    }
+    if (cv) cv.querySelectorAll('.am').forEach(a => a.setAttribute('dur', slow ? '3s' : '1.5s'))
+    if (code) { const l = x && x.s.l, o = x && x.s.o; qa('.src2 div').forEach(d => d.classList.toggle('on', !!l && +d.dataset.l >= l[0] && +d.dataset.l <= l[1])); qa('.out2 div').forEach(d => d.classList.toggle('on', !!o && +d.dataset.o >= o[0] && +d.dataset.o <= o[1])); const el = q('.src2 .on'), bx = q('.src2'); if (el) bx.scrollTop = Math.max(0, el.offsetTop - bx.offsetTop - 40) }
+    q('.tx2 b').textContent = x ? x.s.cap : fig.type === 'trace' && fig.sub ? fig.sub : fig.title; q('.md').textContent = x ? x.s.more || '' : ''
+    q('.mo').hidden = !(x && x.s.more); q('.md').hidden = !(moreOpen && x && x.s.more); q('.mo').classList.toggle('on', moreOpen)
+    q('.cap2').classList.toggle('er', mode >= 0); const pages = x ? x.n : (S[0] || {}).n
+    q('.dots').innerHTML = S.map((y, i) => `<button data-k="${i}" class="${i === k ? 'on' : i < k ? 'past' : ''} ${i && y.fi !== S[i - 1].fi ? 'gap' : ''}" aria-label="第 ${i + 1} 步">${i + 1}</button>`).join('') + (pages > 1 ? `<span class="pg">圖 ${x ? x.fi + 1 : 1}/${pages}</span>` : '')
+    qa('.dots button').forEach(b => b.onclick = () => { halt(); show(+b.dataset.k) })
+    q('[data-c=prev]').disabled = k < 0; q('[data-c=next]').disabled = k >= S.length - 1
+    qa('[data-m]').forEach(b => b.classList.toggle('on', +b.dataset.m === mode)); qa('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === view)); if (alts.length) q('.sw').style.visibility = view ? 'hidden' : ''
+    follow()
+  }
+  function follow() { // 手機：讓亮起來的物件留在說明列上方看得到
+    if (!cv || k < 0) return; const on = [...cv.querySelectorAll(view ? '.ms.on' : '.ob.on')].map(g => g.getBoundingClientRect()); if (!on.length) return
+    const top = Math.min(...on.map(r => r.top)), bot = Math.max(...on.map(r => r.bottom)), lo = 64, hi = innerHeight - q('.cap2').offsetHeight - 14
+    if (top < lo || bot > hi) scrollBy({ top: bot - top > hi - lo ? top - lo : (top + bot) / 2 - (lo + hi) / 2, behavior: 'smooth' })
+  }
+  function bindObj() { cv.querySelectorAll('.ob').forEach(g => { const go = () => pop(g.dataset.n); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter') go() } }) }
+  function pop(id) { // 點物件：它是什麼＋在哪幾步出現
+    halt(); const P = q('.pop2'); if (P.dataset.id === id && !P.hidden) { P.hidden = true; return }
+    P.dataset.id = id; let name, sub = '', ss
+    if (fig.type === 'comic') { const p = fig.panels[+id.slice(1)]; name = p.title; ss = [{ cap: '', more: p.say }] }
+    else if (view) { const a = seq.actors.find(a => a.id === id); name = a.label; ss = seq.steps.filter(s => s.from === id || s.to === id).map(s => ({ cap: s.cap, more: seq.actors.find(z => z.id === s.from).label + ' → ' + seq.actors.find(z => z.id === s.to).label })) }
+    else { const S = list(), n = S.flatMap(x => x.f.parts).find(p => p.id === id); name = n.label; sub = n.sub || ''; ss = S.map(x => x.s).filter(s => s.on.includes(id)) }
+    P.innerHTML = `<button class="cl" aria-label="關閉">✕</button><h4>${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</h4>${ss.map(s => `<p>${s.cap ? `<b>${esc(s.cap)}</b>` : ''}${esc(s.more || '')}</p>`).join('') || '<p>這張圖的步驟沒有單獨說明它。</p>'}`
+    P.hidden = false; P.querySelector('.cl').onclick = () => P.hidden = true
+  }
+  const pb = q('[data-c=play]'), halt = () => { stop(); pb.textContent = '▶'; pb.setAttribute('aria-label', '播放') }
+  const play = () => { if (k >= list().length - 1) show(-1); pb.textContent = '❚❚'; pb.setAttribute('aria-label', '暫停'); show(k + 1); timer = setInterval(() => { if (k >= list().length - 1) return halt(); show(k + 1) }, slow ? 5200 : 2600) }
+  pb.onclick = () => timer ? halt() : play()
+  q('[data-c=prev]').onclick = () => { halt(); show(k - 1) }; q('[data-c=next]').onclick = () => { halt(); show(k + 1) }
+  q('[data-c=re]').onclick = () => { halt(); show(-1); play() }
+  const sb = q('[data-c=slow]'), sset = () => { sb.classList.toggle('on', slow); sb.setAttribute('aria-pressed', slow) }; sset()
+  sb.onclick = () => { slow = !slow; sset(); const was = !!timer; halt(); show(k); if (was) play() }
+  q('.mo').onclick = () => { moreOpen = !moreOpen; show(k) }
+  qa('[data-m]').forEach(b => b.onclick = () => { halt(); mode = +b.dataset.m; shown = null; show(mode < 0 ? -1 : 0) })
+  qa('[data-v]').forEach(b => b.onclick = () => { halt(); view = +b.dataset.v; mode = -1; shown = null; show(-1) })
+  const rs = () => { if (isMob() !== mob) { mob = isMob(); shown = null; show(k) } }
+  addEventListener('resize', rs); v2cleanup = () => { removeEventListener('resize', rs); v2cleanup = null }
+  document.onkeydown = e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || !host.isConnected) return; if (e.key === 'ArrowRight') q('[data-c=next]').click(); if (e.key === 'ArrowLeft') q('[data-c=prev]').click() }
+  show(-1)
+}
+
+function drawOpt(o) { const d = o.fit != null ? DRAW.fit(o.fit) : null; return d ? `<svg viewBox="-62 -42 124 84" style="--c:#3B82F6">${d.s}</svg>` : o.icon ? `<svg viewBox="-46 -42 92 84" style="--c:#3B82F6">${DRAW.O[o.icon]}</svg>` : '' }
+function quizView(host, t, u) {
+  const ans = []
+  host.innerHTML = `<div class="qz">${u.quiz.map((x, i) => `<section class="qq" data-q="${i}"><h3><i>${i + 1}</i>${esc(x.q)}</h3>${x.frame ? '<div class="qf cv2"></div>' : x.bars ? `<div class="qf"><svg viewBox="-72 -48 144 96" style="--c:#3B82F6">${DRAW.bars(x.bars).s}</svg></div>` : ''}<div class="qo">${x.opts.map((o, j) => `<button data-o="${j}">${drawOpt(o)}<span>${esc(o.t || o)}</span></button>`).join('')}</div><p class="qr" aria-live="polite"></p></section>`).join('')}<div class="qend" hidden></div></div>`
+  u.quiz.forEach((x, i) => { if (x.frame) { const c = host.querySelector(`[data-q="${i}"] .qf`); c.innerHTML = V2.svgFrame('flow', x.frame, isMob()); const s = x.frame.steps[0], sv = c.querySelector('svg'); sv.classList.add('step'); sv.querySelectorAll('.ob').forEach(g => { g.classList.toggle('on', s.on.includes(g.dataset.n)); g.removeAttribute('tabindex') }); sv.querySelectorAll('[data-e]').forEach(g => g.classList.toggle('on', s.flow.includes(g.dataset.e))) } })
+  host.querySelectorAll('.qq').forEach(sec => { const i = +sec.dataset.q, x = u.quiz[i]
+    sec.querySelectorAll('.qo button').forEach(b => b.onclick = () => { if (ans[i] != null) return; const j = +b.dataset.o; ans[i] = j === x.ans; b.classList.add(ans[i] ? 'yes' : 'no'); sec.querySelectorAll('.qo button')[x.ans].classList.add('yes'); sec.querySelectorAll('.qo button').forEach(z => z.disabled = true)
+      sec.querySelector('.qr').innerHTML = (ans[i] ? '✓ 對了' : '✗ 再看一次圖') + ` <a href="#/t/${t.id}/${x.see || 'flow'}">看圖 →</a>`
+      if (ans.filter(z => z != null).length === u.quiz.length) end() }) })
+  function end() { const ok = ans.filter(Boolean).length, need = Math.ceil(u.quiz.length * 2 / 3); store.set('quiz2', { ...store.get('quiz2', {}), [t.id]: ok + '/' + u.quiz.length }); if (!learnOf(t.id)) setLearn(t.id, ok >= need ? 'ok' : 'again')
+    const E = host.querySelector('.qend'); E.hidden = false; const pre = (t.relations || []).filter(r => r.type === '先備' && byId(r.to)), nx = (t.relations || []).filter(r => r.type !== '先備' && byId(r.to)).slice(0, 3)
+    const st = () => { E.innerHTML = `<h3>${ok} / ${u.quiz.length}　${ok >= need ? '過關' : '再看一次圖就會了'}</h3><div class="ln2">${Object.entries(LEARN).map(([k, [n, c]]) => `<button data-s="${k}" style="--c:${c}" class="${learnOf(t.id) === k ? 'on' : ''}">${n}</button>`).join('')}<button data-again>重考</button></div><div class="nx">${[...pre.map(r => ['先學', r]), ...nx.map(r => ['接著', r])].map(([w, r]) => `<a href="#/t/${r.to}/problem"><small>${w}</small>${esc(byId(r.to).title)}</a>`).join('')}</div>`
+      E.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { setLearn(t.id, b.dataset.s); st() }); E.querySelector('[data-again]').onclick = () => quizView(host, t, u) }; st(); E.scrollIntoView({ block: 'nearest' }) }
+}
+function interviewView(host, t, u) {
+  let i = 0, tm = null
+  const draw = () => { clearInterval(tm); const x = t.interview[i], own = i === 0 && u.figs.interview, f = own || u.figs[x.see] || u.figs.flow
+    host.innerHTML = `<div class="iv2"><h3>${esc(x.q)}</h3><div class="ivb"><button class="tm">⏱ 30 秒</button><button class="an">看答案</button><button class="ch">換一題</button></div><p class="aa" hidden>${esc(x.a)}</p></div><div class="ivf"></div>`
+    figPlayer(host.querySelector('.ivf'), f, t)
+    const b = host.querySelector('.tm'); b.onclick = () => { clearInterval(tm); let s = 30; b.textContent = '⏱ ' + s; b.classList.add('on'); tm = setInterval(() => { if (!b.isConnected) return clearInterval(tm); s--; b.textContent = s > 0 ? '⏱ ' + s : '時間到'; if (s <= 0) { clearInterval(tm); b.classList.remove('on') } }, 1000) }
+    host.querySelector('.an').onclick = e => { const a = host.querySelector('.aa'); a.hidden = !a.hidden; e.target.textContent = a.hidden ? '看答案' : '收起' }
+    host.querySelector('.ch').onclick = () => { i = (i + 1) % t.interview.length; draw() } }
+  draw()
+}
+function unitPage(id, lv) {
+  stop(); if (v2cleanup) v2cleanup()
+  const t = byId(id); if (!t) return mapPage()
+  if (lv === 'relations') lv = 'quiz'; if (!V2LV.some(x => x[0] === lv)) lv = 'problem'
+  markSeen(id, lv); const u = V2.unit(t), li = V2LV.findIndex(x => x[0] === lv), sn = seen()[id] || [], [dk, dm] = domOf(id), f = fav().includes(id)
+  $('#app').innerHTML = topbar('') + `<main class="wrap u2" style="--c:${dm.c}"><div class="uh"><div><a href="#/d/${dk}">‹ ${esc(dm.t)}</a><h1>${esc(t.title)}</h1></div><button id="fv" class="${f ? 'on' : ''}" aria-label="收藏">${f ? '★' : '☆'}</button></div>
+    <nav class="lnv">${V2LV.map(([k, n, ic], i) => `<a href="#/t/${id}/${k}" class="${k === lv ? 'on' : ''} ${sn.includes(k) ? 'seen' : ''}" ${k === lv ? 'aria-current="page"' : ''}><svg viewBox="-36 -36 72 72">${DRAW.O[ic]}</svg><span>${n}</span></a>`).join('')}</nav>
+    <section id="lb"></section>
+    <div class="fn"><a ${li ? `href="#/t/${id}/${V2LV[li - 1][0]}"` : 'class="hid"'}>‹ 上一張</a><a class="old" href="#/x/${id}/${lv === 'quiz' ? 'relations' : lv}">完整文字版</a><a class="pri" href="${li < 7 ? `#/t/${id}/${V2LV[li + 1][0]}` : '#/d/' + dk}">${li < 7 ? '下一張 ›' : '回目錄 ›'}</a></div></main>`
+  bindSearch(); $('#fv').onclick = () => { const F = fav(); store.set('fav', F.includes(id) ? F.filter(x => x !== id) : [...F, id]); const on = fav().includes(id), b = $('#fv'); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on) }
+  const lb = $('#lb'); if (lv === 'quiz') quizView(lb, t, u); else if (lv === 'interview') interviewView(lb, t, u); else figPlayer(lb, u.figs[lv], t)
+  const on = $(".lnv .on"); if (on) on.parentElement.scrollLeft = on.offsetLeft - innerWidth / 2 + 40
+  scrollTo(0, 0)
+}
