@@ -75,5 +75,6 @@
   }
   const route = () => { stopFig(); const [b, f, p, g] = decodeURIComponent(location.hash.slice(1)).split('/'), B = find(b); if (!B) return shelf(), scrollTo(0, 0); f === '~' ? tour(B, p, +g) : f ? fig(B, f, p === 't') : p ? chap(B, p, g) : book(B) }
   addEventListener('hashchange', route); addEventListener('visibilitychange', () => { if (document.hidden) window.speechSynthesis?.cancel() }); route()
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')
+  /* 回到 App 就檢查新版，有新版自動換上（停在同一頁） */
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { const had = !!navigator.serviceWorker.controller; let re = 0; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !re) { re = 1; location.reload() } }); navigator.serviceWorker.register('sw.js').then(r => addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }) })).catch(() => { }) }
 })()
