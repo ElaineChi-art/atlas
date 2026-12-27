@@ -905,7 +905,7 @@
       }
 
       el.innerHTML = `<div class="wrap dt-wrap">
-        <div class="top"><a class="back" href="#ipas" id="imBack" aria-label="回 AI 應用規劃師">←</a><div style="flex:1"><h1>iPAS 全考點總圖</h1></div><span class="dt-topcnt">已看 ${totalDone}／${totalAll} 圖</span></div>
+        <div class="top"><a class="back" href="#ipas" id="imBack" aria-label="回 AI 應用規劃師">←</a><div style="flex:1"><h1>iPAS 全考點總圖</h1></div><span class="dt-topcnt">已看 ${totalDone}／${totalAll} 圖</span><a class="ai-askpill" href="#ipas/ai">問 AI</a></div>
         <p class="dt-sub">圖像化思考的技術：先看整體系統架構，再走 6 步推導流程，串起全書 7 天 21 章 306 張圖</p>
         <div class="dt-tabs" role="tablist">
           <button role="tab" aria-selected="${state.view === 'whole' || state.view === 'station'}" data-view="whole" class="${state.view === 'whole' || state.view === 'station' ? 'on' : ''}">圖解總圖</button>

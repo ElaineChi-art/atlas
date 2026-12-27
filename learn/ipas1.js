@@ -9,7 +9,7 @@ window.IPAS = window.IPAS || {}
   window.IQ = (id, { t, w, s, pg, r, note }) => { const H = 72, n = r.length
     const f = v2({ id, type: '分類', title: t, h: 50 + n * H + 6, say: [], draw: () => '' }, { title: t, why: w || '先看左邊的題目，自己想答案。點一下，答案才會出現。', so: s, say: ['先看左邊，自己想想看答案', ...r.map(q => `${q[1]}：${q[2]}`.replace(/[*\n]/g, ''))],
       draw: () => P(1, 172, 20, '題目', 230) + P(1, 470, 20, '答案', 230, { c: 'a' }) + r.map(([i, q, a, no], k) => { const y = 50 + H / 2 + k * H; return (n => ic(1, 26, y - (n[1] ? 14 : 8), i, { z: .8 }) + n.map((m, j) => txt(1, 28, y + (n[1] ? 15 : 23) + j * 14, m, { z: 12.5, c: 'g', b: 0 })).join(''))(NO(no)) + B(1, 172, y, 230, H - 12, q, { f: 'lg' }) + arr(k + 2, [[291, y], [338, y]]) + B(k + 2, 470, y, 250, H - 12, a, { f: 'la' }) }).join('') })
-    f.pg = pg; f.qa = 1; f.note = note; f.talk = ['換你了。先看左邊的題目，自己想一下答案。', ...r.map(q => `${q[1]}？${q[2]}。`.replace(/[*\n]/g, '').replace(/？+/g, '？')), s]; return f }
+    f.pg = pg; f.qa = 1; f.note = note; f.items = r; f.talk = ['換你了。先看左邊的題目，自己想一下答案。', ...r.map(q => `${q[1]}？${q[2]}。`.replace(/[*\n]/g, '').replace(/？+/g, '？')), s]; return f }
 
   const c1 = [
     K('p-nlp-steps', { pg: '1-2、1-5', t: '電腦讀懂一句話的四個步驟', w: '你一眼就看懂一句話，電腦不行。它要一步一步拆開來讀，這門技術叫自然語言處理。', n: [['自然語言處理', 'NLP', '讓電腦理解和處理人說的話、寫的字。'], ['標記化', 'Tokenization', '把一段文字，切成一個一個的詞。']], s: '先切開，再看句子結構，接著找出人名和組織，最後判斷心情。',
