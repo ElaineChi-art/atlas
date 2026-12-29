@@ -58,8 +58,15 @@
   }
   const shelf = () => {
     document.title = '技術圖解'
-    $.innerHTML = `<div class="wrap"><h1>技術圖解</h1>${ipasBannerHTML()}<div class="shelf">` + BOOKS.map(b => { const f = b.parts.flatMap(p => p.figs).find(f => f.id === b.cover); return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}</b></a>` }).join('') +
+    const st = LEARN_TIMER.getStats()
+    $.innerHTML = `<div class="wrap"><h1>技術圖解</h1>${ipasBannerHTML()}${LEARN_TIMER.homeCardHTML()}<div class="shelf">` + BOOKS.map(b => {
+      const f = b.parts.flatMap(p => p.figs).find(f => f.id === b.cover)
+      const bt = st.bookTotals[b.id] || 0, btd = st.todayBooks[b.id] || 0
+      const btime = bt ? `<small class="lt-bkt">${btd ? `今日 ${LEARN_TIMER.fmtShort(btd)} · ` : ''}累計 ${LEARN_TIMER.fmtShort(bt)}</small>` : ''
+      return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}${btime}</b></a>`
+    }).join('') +
       `<div class="bk next"><div class="pic"><svg viewBox="-150 -100 300 200">${D.ic(1, 0, 0, 'seal', { z: 2.2, c: 'g' })}</svg></div><b>專利法・製作中</b></div><a class="bk" href="../"><div class="pic"><svg viewBox="0 0 600 400">${[0, 1, 2, 3, 4, 5].map(i => D.box(1, 110 + i % 3 * 190, 120 + (i > 2) * 160, 160, 120, '', { ic: ['cpu', 'globe', 'gear', 'disk', 'bank', 'lock'][i], iz: 1.5, f: i ? '' : 'la' })).join('')}</svg></div><b>舊知識庫</b></a></div></div>`
+    LEARN_TIMER.mountHomeCard()
   }
   const hits = (root, fn) => root.querySelectorAll('.hit').forEach(h => { h.onclick = e => { e.stopPropagation(); fn(h.dataset.go) }; h.onkeydown = e => { if (e.key === 'Enter') fn(h.dataset.go) } })
   const ok = (b, a) => a.every(f => done.has(b.id + '/' + f.id)), fst = (a, t) => Math.max(0, a.findIndex(t))
@@ -129,7 +136,200 @@
     const key = e => { if (e.key === 'Escape') { const s = $.querySelector('.sheet'); if (s) s.remove(); else $.querySelector('.back').click() } if ($.querySelector('.sheet')) return; if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); act.play() } }; addEventListener('keydown', key)
     stopFig = () => { halt(); removeEventListener('keydown', key); stopFig = () => { } }; show(1)
   }
-  const route = () => { stopFig(); if (window.IPAS_EXAM) IPAS_EXAM.stopPlay(); if (window.IPAS_AI) IPAS_AI.stop(); const [b, f, p, g] = decodeURIComponent(location.hash.slice(1)).split('/'), B = find(b); if (!B) return shelf(), scrollTo(0, 0); if (b === 'ipas' && f === 'ai' && window.IPAS_AI) return IPAS_AI.render($, B, done, p), scrollTo(0, 0); if (b === 'ipas' && f === 'exam' && window.IPAS_EXAM) return IPAS_EXAM.render($, B, done), scrollTo(0, 0); if (b === 'ipas' && !f) { sessionStorage.removeItem('ipas_from_exam'); sessionStorage.removeItem('ipas_from_ai') } f === '~' ? tour(B, p, +g) : f ? fig(B, f, p === 't') : p ? chap(B, p, g) : book(B) }
+  /* 技術圖解自動學習計時器（進書頁／章節／圖解／AI導師／考場總圖才計時，書架首頁不計時；存在 learn_study_log） */
+  const LEARN_TIMER = (() => {
+    const IDLE_MS = 90 * 1000, WSHORT = ['週日', '週一', '週二', '週三', '週四', '週五', '週六']
+    const pad2 = n => String(n).padStart(2, '0')
+    const dkey = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+    const hmNow = (d = new Date()) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+    const fmtClock = s => { s = Math.max(0, s | 0); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, r = s % 60; return h > 0 ? `${h}:${pad2(m)}:${pad2(r)}` : `${pad2(m)}:${pad2(r)}` }
+    const fmtHuman = s => { s = Math.max(0, s | 0); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, r = s % 60; if (h > 0) return `${h} 小時 ${m} 分`; if (m > 0) return `${m} 分 ${r} 秒`; return `${r} 秒` }
+    const fmtShort = s => { s = Math.max(0, s | 0); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0; if (h > 0) return `${h}時${m}分`; if (m > 0) return `${m}分`; return `${s}秒` }
+    let log = LS('study_log'); if (!log || typeof log !== 'object') log = {}
+    let inStudy = false, curBookId = '', curLabel = '', liftPill = false, lastActive = Date.now(), manualPaused = false, running = false, statusReason = 'home', ticks = 0, modalOpen = false
+    let pillEl = null, sheetEl = null
+    const save = () => SS('study_log', log)
+    const ensureDay = (dk = dkey()) => {
+      if (!log[dk]) log[dk] = { sec: 0, books: {}, items: {}, first: hmNow(), last: hmNow() }
+      if (!log[dk].books) log[dk].books = {}
+      if (!log[dk].items) log[dk].items = {}
+      return log[dk]
+    }
+    const isAudio = () => !!(VOICE && VOICE.A && !VOICE.A.paused && !VOICE.A.ended && VOICE.A.currentTime > 0) || !!('speechSynthesis' in window && speechSynthesis.speaking)
+    const getStats = () => {
+      const tk = dkey(), tr = log[tk] || { sec: 0, books: {}, items: {}, first: '', last: '' }
+      const dates = Object.keys(log).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse()
+      let totalSec = 0; const bookTotals = {}
+      dates.forEach(d => {
+        const r = log[d] || {}
+        totalSec += (r.sec || 0)
+        Object.entries(r.books || {}).forEach(([k, v]) => { bookTotals[k] = (bookTotals[k] || 0) + (v || 0) })
+      })
+      let streak = 0; const cur = new Date()
+      for (let i = 0; i < 365; i++) {
+        const dk = dkey(cur)
+        if ((log[dk]?.sec || 0) > 0) { streak++; cur.setDate(cur.getDate() - 1) }
+        else if (i === 0) { cur.setDate(cur.getDate() - 1) }
+        else break
+      }
+      const last7 = []
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i); const dk = dkey(d)
+        last7.push({ dk, label: i === 0 ? '今' : WSHORT[d.getDay()].slice(1), sec: log[dk]?.sec || 0, isToday: i === 0 })
+      }
+      const items = Object.entries(tr.items || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+      return {
+        todayKey: tk, todaySec: tr.sec || 0, todayFirst: tr.first || '', todayLast: tr.last || '',
+        todayBooks: tr.books || {}, todayItems: items, totalSec, bookTotals,
+        totalDays: dates.filter(d => (log[d]?.sec || 0) > 0).length, streak, last7,
+        history: dates.filter(d => (log[d]?.sec || 0) > 0).map(dk => {
+          const [Y, M, Dd] = dk.split('-').map(Number), r = log[dk]
+          return { dk, wd: WSHORT[new Date(Y, M - 1, Dd).getDay()], sec: r.sec || 0, cnt: Object.keys(r.items || {}).length }
+        })
+      }
+    }
+    const ensurePill = () => {
+      if (pillEl) return pillEl
+      pillEl = document.createElement('button'); pillEl.type = 'button'; pillEl.className = 'lt-pill'
+      pillEl.setAttribute('aria-label', '查看技術書學習時長統計')
+      pillEl.onclick = () => openModal()
+      document.body.appendChild(pillEl); return pillEl
+    }
+    const updateUI = () => {
+      const st = getStats(), p = ensurePill()
+      p.hidden = !inStudy
+      p.classList.toggle('paused', !running)
+      p.classList.toggle('lift', liftPill)
+      p.innerHTML = `<i class="lt-dot"></i><span>${fmtClock(st.todaySec)}</span>`
+      p.title = running ? `技術書計時中（今日 ${fmtHuman(st.todaySec)}）· 點看統計` : '點進任一本技術書即自動計時 · 點看統計'
+      const hc = document.getElementById('ltHomeCard')
+      if (hc) {
+        const tEl = hc.querySelector('[data-lt-today]'), totEl = hc.querySelector('[data-lt-total]'), skEl = hc.querySelector('.lt-streak')
+        if (tEl) tEl.textContent = fmtHuman(st.todaySec)
+        if (totEl) totEl.textContent = fmtShort(st.totalSec)
+        if (skEl) skEl.textContent = `連續 ${st.streak} 天`
+      }
+      if (modalOpen && sheetEl) renderModal()
+    }
+    const homeCardHTML = () => {
+      const st = getStats()
+      const chips = BOOKS.filter(b => (st.todayBooks[b.id] || 0) > 0).map(b => `<span class="lt-bchip">${esc(b.title)}<b>${fmtShort(st.todayBooks[b.id])}</b></span>`).join('')
+      return `<button type="button" class="lt-card" id="ltHomeCard">
+        <div class="lt-ch">
+          <div>
+            <span class="lt-st">⏱ 點進任一技術書即自動計時</span>
+            <b class="lt-big" data-lt-today>${fmtHuman(st.todaySec)}</b>
+            <small class="lt-sub">今日技術書學習時長${st.todayItems.length ? ` · 今日已學 ${st.todayItems.length} 項` : ''}</small>
+          </div>
+          <div class="lt-cr">
+            <span class="lt-tot">累計 <b data-lt-total>${fmtShort(st.totalSec)}</b></span>
+            <span class="lt-streak">連續 ${st.streak} 天</span>
+            <span class="lt-more">看每日統計 ›</span>
+          </div>
+        </div>${chips ? `<div class="lt-bchips">${chips}</div>` : ''}
+      </button>`
+    }
+    const mountHomeCard = () => { const hc = document.getElementById('ltHomeCard'); if (hc) hc.onclick = () => openModal() }
+    const chartSVG = last7 => {
+      const maxS = Math.max(600, ...last7.map(x => x.sec)), W = 320, H = 112, bw = 28, gap = (W - 16 - bw * 7) / 6, mH = H - 44
+      return `<svg class="lt-svg" viewBox="0 0 ${W} ${H}">${last7.map((d, i) => {
+        const x = 8 + i * (bw + gap), h = d.sec > 0 ? Math.max(4, Math.round(d.sec / maxS * mH)) : 2, y = 22 + (mH - h), m = Math.round(d.sec / 60)
+        const top = d.sec > 0 ? (m >= 60 ? `${(m / 60).toFixed(1)}h` : `${Math.max(1, m)}m`) : ''
+        return `<rect x="${x.toFixed(1)}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${d.isToday ? '#2A9DB1' : (d.sec > 0 ? '#7CC4D1' : '#DDE1E4')}"/>${top ? `<text x="${(x + bw / 2).toFixed(1)}" y="${y - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${d.isToday ? '#2A9DB1' : '#6B7280'}">${top}</text>` : ''}<text x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="11.5" font-weight="${d.isToday ? '800' : '600'}" fill="${d.isToday ? '#2A9DB1' : '#6B7280'}">${d.label}</text>`
+      }).join('')}</svg>`
+    }
+    const renderModal = () => {
+      if (!sheetEl) return
+      const st = getStats(), body = sheetEl.querySelector('.lt-mbody'); if (!body) return
+      const bookRows = BOOKS.map(b => ({ title: b.title, today: st.todayBooks[b.id] || 0, tot: st.bookTotals[b.id] || 0 })).filter(x => x.today > 0 || x.tot > 0)
+      body.innerHTML = `
+        <div class="lt-mhead"><div><h3>技術圖解・學習時長統計</h3><small>${st.todayKey}（${WSHORT[new Date().getDay()]}）${st.todayFirst ? `｜今日區間 ${st.todayFirst}～${st.todayLast}` : ''}</small></div><button type="button" class="lt-close" id="ltClose">✕</button></div>
+        <div class="lt-grid">
+          <div class="lt-box hi"><small>今日技術書學習</small><b>${fmtHuman(st.todaySec)}</b></div>
+          <div class="lt-box"><small>累計總時長</small><b>${fmtShort(st.totalSec)}</b></div>
+          <div class="lt-box"><small>今日學習項目</small><b>${st.todayItems.length} 項</b></div>
+          <div class="lt-box"><small>連續學習</small><b>${st.streak} 天</b></div>
+        </div>
+        <div class="lt-ctrl">
+          ${inStudy ? `<button type="button" class="lt-toggle${running ? '' : ' paused'}" id="ltManualBtn">${running ? '⏸ 手動暫停計時' : '▶ 繼續計時'}</button>` : `<div class="lt-wait">目前在書架首頁（不計時）— 點進任一本技術書、圖解或 AI 書本導師就會自動計時</div>`}
+          <p class="lt-hint"><strong>點進書頁、章節、圖解、考場總圖或 AI 書本導師</strong>即自動計時（聽語音講解也會計入）；回到書架首頁、鎖屏或超過 90 秒沒動會自動暫停。</p>
+        </div>
+        <div class="lt-sec"><h4>近 7 天每日學習時長</h4>${chartSVG(st.last7)}</div>
+        <div class="lt-sec"><h4>各技術書累計時長</h4>${bookRows.length ? `<div class="lt-list">${bookRows.map(x => `<div class="lt-hrow"><span><b>${esc(x.title)}</b>${x.today ? ` <small style="color:var(--a)">（今日 ${fmtShort(x.today)}）</small>` : ''}</span><em>累計 ${fmtShort(x.tot)}</em></div>`).join('')}</div>` : `<p class="lt-empty">點進任一本書開始閱讀，就會自動依科目統計！</p>`}</div>
+        <div class="lt-sec"><h4>今天學了哪些單元（單項耗時）</h4>${st.todayItems.length ? `<div class="lt-list">${st.todayItems.slice(0, 12).map(([k, sec]) => `<div class="lt-hrow"><span>${esc(k)}</span><em>${fmtShort(sec)}</em></div>`).join('')}</div>` : `<p class="lt-empty">今天尚無技術書學習紀錄。</p>`}</div>
+        <div class="lt-sec"><h4>每日學習結算紀錄（共 ${st.totalDays} 天）</h4>${st.history.length ? `<div class="lt-list">${st.history.slice(0, 30).map(h => `<div class="lt-hrow"><span><b>${h.dk}</b> ${h.wd}${h.cnt ? ` · ${h.cnt} 項` : ''}</span><em>${fmtHuman(h.sec)}</em></div>`).join('')}</div>` : `<p class="lt-empty">點進第一張圖解就會自動建立今日紀錄！</p>`}</div>`
+      body.querySelector('#ltClose').onclick = closeModal
+      const mb = body.querySelector('#ltManualBtn')
+      if (mb) mb.onclick = () => {
+        manualPaused = !manualPaused
+        if (!manualPaused && inStudy) { lastActive = Date.now(); running = true; statusReason = 'active' }
+        else { running = false; statusReason = manualPaused ? 'manual' : 'home'; save() }
+        updateUI()
+      }
+    }
+    const openModal = () => {
+      modalOpen = true
+      if (!sheetEl) {
+        sheetEl = document.createElement('div'); sheetEl.className = 'lt-sheet'
+        sheetEl.innerHTML = '<div class="lt-mbody" role="dialog" aria-modal="true"></div>'
+        sheetEl.onclick = ev => { if (ev.target === sheetEl) closeModal() }
+        document.body.appendChild(sheetEl)
+      }
+      renderModal(); sheetEl.classList.add('open')
+    }
+    const closeModal = () => { modalOpen = false; if (sheetEl) sheetEl.classList.remove('open') }
+    const detectLabel = (B, f, p) => {
+      if (!B) return ''
+      if (B.id === 'ipas' && f === 'ai') return `${B.title} · AI 書本導師`
+      if (B.id === 'ipas' && f === 'exam') return `${B.title} · 考場全考點總圖`
+      if (f === '~') return `${B.title} · 帶路導覽`
+      if (f) {
+        const allF = [...B.map, ...B.parts.flatMap(x => x.figs)]
+        const hit = allF.find(x => x.id === f)
+        return hit ? `${B.title} · ${hit.title.slice(0, 18)}` : `${B.title} · 圖解精讀`
+      }
+      if (p) {
+        const pt = B.parts.find(x => x.id === p)
+        return pt ? `${B.title} · ${pt.title.slice(0, 18)}` : `${B.title} · 章節`
+      }
+      return `${B.title} · 整體架構`
+    }
+    const onRoute = (B, f, p) => {
+      inStudy = !!B
+      liftPill = !!(B && (f === '~' || (f && f !== 'exam')))
+      if (!B) {
+        if (running) { running = false; statusReason = 'home'; save() } else statusReason = 'home'
+        curBookId = ''; curLabel = ''; updateUI(); return
+      }
+      curBookId = B.id; curLabel = detectLabel(B, f, p); lastActive = Date.now()
+      if (!document.hidden && !manualPaused) { running = true; statusReason = 'active' }
+      updateUI()
+    }
+    const poke = () => { lastActive = Date.now(); if (inStudy && !document.hidden && !manualPaused && !running) { running = true; statusReason = 'active'; updateUI() } }
+    ;['pointerdown', 'touchstart', 'click', 'scroll', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, poke, { passive: true, capture: true }))
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { running = false; statusReason = 'hidden'; save(); updateUI() }
+      else if (inStudy && !manualPaused) { lastActive = Date.now(); running = true; statusReason = 'active'; updateUI() }
+    })
+    window.addEventListener('pagehide', () => save())
+    setInterval(() => {
+      if (!inStudy) { if (running || statusReason !== 'home') { running = false; statusReason = 'home'; updateUI() } return }
+      if (document.hidden) { if (running) { running = false; statusReason = 'hidden'; updateUI() } return }
+      if (manualPaused) { if (running) { running = false; statusReason = 'manual'; updateUI() } return }
+      if (isAudio()) lastActive = Date.now()
+      if (Date.now() - lastActive > IDLE_MS) { if (running) { running = false; statusReason = 'idle'; save(); updateUI() } return }
+      if (!running) { running = true; statusReason = 'active' }
+      const rec = ensureDay(); rec.sec = (rec.sec || 0) + 1; rec.last = hmNow()
+      if (curBookId) rec.books[curBookId] = (rec.books[curBookId] || 0) + 1
+      const lb = curLabel || '技術圖解'; rec.items[lb] = (rec.items[lb] || 0) + 1
+      ticks++; if (ticks % 5 === 0) save()
+      updateUI()
+    }, 1000)
+    return { getStats, homeCardHTML, mountHomeCard, onRoute, openModal, closeModal, fmtShort }
+  })()
+  window.LEARN_TIMER = LEARN_TIMER
+
+  const route = () => { stopFig(); if (window.IPAS_EXAM) IPAS_EXAM.stopPlay(); if (window.IPAS_AI) IPAS_AI.stop(); const [b, f, p, g] = decodeURIComponent(location.hash.slice(1)).split('/'), B = find(b); LEARN_TIMER.onRoute(B, f, p); if (!B) return shelf(), scrollTo(0, 0); if (b === 'ipas' && f === 'ai' && window.IPAS_AI) return IPAS_AI.render($, B, done, p), scrollTo(0, 0); if (b === 'ipas' && f === 'exam' && window.IPAS_EXAM) return IPAS_EXAM.render($, B, done), scrollTo(0, 0); if (b === 'ipas' && !f) { sessionStorage.removeItem('ipas_from_exam'); sessionStorage.removeItem('ipas_from_ai') } f === '~' ? tour(B, p, +g) : f ? fig(B, f, p === 't') : p ? chap(B, p, g) : book(B) }
   addEventListener('hashchange', route); addEventListener('visibilitychange', () => { if (document.hidden) { hush(); if (window.IPAS_AI) IPAS_AI.stop() } }); route()
   /* 回到 App 就檢查新版，有新版自動換上（停在同一頁） */
   if ('serviceWorker' in navigator && location.protocol === 'https:') { const had = !!navigator.serviceWorker.controller; let re = 0; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !re) { re = 1; location.reload() } }); navigator.serviceWorker.register('sw.js').then(r => addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }) })).catch(() => { }) }
