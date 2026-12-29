@@ -396,3 +396,21 @@ footer{margin-top:44px;font-size:13px;color:var(--g);line-height:1.8}
 .lt-hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F8FAFB;border:1px solid var(--l);border-radius:6px;padding:8px 11px;font-size:14px}
 .lt-hrow em{font-style:normal;color:var(--a);font-weight:700;white-space:nowrap}
 .lt-empty{font-size:13.5px;color:var(--g);margin:4px 0}
+
+/* 技術圖解 星期一～星期日進度表 */
+.lt-bkw{display:block;font-size:13.5px;font-weight:600;color:var(--g);margin-top:4px}
+.lt-weekwrap{background:#fff;border:1.8px solid var(--l);border-radius:8px;padding:14px 16px;margin:0 0 18px}
+.lt-dcard{background:#F5FAFB;border:1.5px solid var(--a);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+.lt-dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.lt-dh b{font-size:18px;color:var(--k)}
+.lt-dh span{font-size:14px;font-weight:700;color:var(--a)}
+.lt-ds{margin:4px 0 9px;font-size:14px;color:var(--g)}
+.lt-pbar{height:7px;background:#DCE7EA;border-radius:99px;overflow:hidden;margin-bottom:11px}
+.lt-pbar i{display:block;height:100%;background:var(--a);border-radius:99px}
+.lt-dact{display:flex;gap:8px;align-items:center}
+.lt-cta{flex:1;background:var(--a);color:#fff;font-weight:800;font-size:15.5px;padding:10px 14px;border-radius:6px;text-align:center}
+.lt-chapbtn{flex:none;border:1.5px solid var(--a);background:#fff;color:var(--a);font-weight:700;font-size:14px;padding:9px 12px;border-radius:6px;text-decoration:none;white-space:nowrap}
+.lt-wsec{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;font-weight:700;color:var(--k);margin:0 0 8px}
+.lt-wsec a{font-size:13.5px;color:var(--a);text-decoration:underline;font-weight:700}
+.lt-wsvg{display:block;width:100%;max-width:480px;height:auto;margin:0 auto}
+.lt-wsvg .dbox{cursor:pointer}

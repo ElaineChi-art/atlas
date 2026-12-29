@@ -56,14 +56,107 @@
       </div>
     </section>`
   }
+  /* 星期一～星期日 7 天進度表（與司律二試／多益 App 同款形式） */
+  const WDAY_FULL = ['', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']
+  const WSHORT_MON = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日']
+  const todayDow = () => ((new Date().getDay() + 6) % 7) + 1
+  const BOOK_WEEK = {
+    ipas: [
+      { d: 1, t: '三種AI技術', sub: '第 1 天 · 認識語言、看圖、生成', pids: ['day1'] },
+      { d: 2, t: '導入與評估', sub: '第 2 天 · 多模態、評估、規劃、風險', pids: ['day2'] },
+      { d: 3, t: '資料與數學', sub: '第 3 天 · 資料、部署、統計、線代', pids: ['day3'] },
+      { d: 4, t: '機器學習', sub: '第 4 天 · 數值優化、學習原理、演算法', pids: ['day4'] },
+      { d: 5, t: '深度與特徵', sub: '第 5 天 · 神經網路、特徵工程', pids: ['day5'] },
+      { d: 6, t: '選模與考模', sub: '第 6 天 · 架構設計、訓練、評估', pids: ['day6'] },
+      { d: 7, t: '優化與治理', sub: '第 7 天 · 調整優化、隱私、公平', pids: ['day7'] },
+    ],
+    ict: [
+      { d: 1, t: '運算思維', sub: '第 1 章 · 二進位、演算法直覺', pids: ['computational'] },
+      { d: 2, t: '程式語言', sub: '第 2 章 · 編譯、直譯、迴圈與溢位', pids: ['languages'] },
+      { d: 3, t: '演算法', sub: '第 3 章 · 排序、資料結構選擇', pids: ['algorithms'] },
+      { d: 4, t: '網路・網頁', sub: '第 4～5 章 · IP/DNS/HTTP 與 HTML/CSS/JS', pids: ['internet', 'web'] },
+      { d: 5, t: '資料庫', sub: '第 6 章 · 正規化、索引、SQL 注入', pids: ['database'] },
+      { d: 6, t: '密碼・資安', sub: '第 7～8 章 · 雜湊、公鑰、加密與備份', pids: ['cryptography', 'cybersecurity'] },
+      { d: 7, t: '科技與法律', sub: '第 9 章 · 隱私、偏誤、GDPR 與網中立', pids: ['challenges'] },
+    ],
+  }
+  const weekPlanFor = b => {
+    if (BOOK_WEEK[b.id]) return BOOK_WEEK[b.id]
+    return b.parts.slice(0, 7).map((p, i) => ({ d: i + 1, t: p.title.slice(0, 5), sub: p.q || p.title, pids: [p.id] }))
+  }
+  const weekFigs = (b, wp) => wp.pids.flatMap(pid => (b.parts.find(p => p.id === pid)?.figs) || [])
+  const weekProg = (b, wp) => {
+    const fs = weekFigs(b, wp)
+    return { done: fs.filter(f => done.has(b.id + '/' + f.id)).length, total: fs.length, figs: fs }
+  }
+  const selBookDow = {}
+  const weekSectionHTML = b => {
+    const plan = weekPlanFor(b), td = todayDow(), curD = selBookDow[b.id] || td
+    const wp = plan[curD - 1] || plan[0], pr = weekProg(b, wp)
+    const pctD = pr.total ? Math.round(pr.done / pr.total * 100) : 0
+    const nxtF = pr.figs.find(f => !done.has(b.id + '/' + f.id))
+    const allFs = b.parts.flatMap(p => p.figs), allDone = allFs.filter(f => done.has(b.id + '/' + f.id)).length
+    const w = 78, gp = 14, H = 82, P = i => i < 4 ? [4 + i * (w + gp), 6] : [4 + (i - 4) * (w + gp), H + 34]
+    const arr = pts => { const n = pts.length, [a, c] = pts[n - 1], [x0, y0] = pts[n - 2], u = Math.atan2(c - y0, a - x0), q = s => `${(a - 7 * Math.cos(u + s)).toFixed(1)} ${(c - 7 * Math.sin(u + s)).toFixed(1)}`; return `<path d="M${pts.map(z => z.join(' ')).join('L')}" fill="none" stroke="var(--g)" stroke-width="1.8"/><path d="M${q(.5)}L${a} ${c}L${q(-.5)}" fill="none" stroke="var(--g)" stroke-width="1.8"/>` }
+    const okDot = (x, y) => `<circle cx="${x}" cy="${y}" r="9.5" fill="var(--a)"/><path d="M${x - 4} ${y}l3 3.2 5-6.2" fill="none" stroke="#fff" stroke-width="2.2"/>`
+    const boxes = plan.map((p, i) => {
+      const [x, y] = P(i), on = p.d === curD, isTod = p.d === td, r = weekProg(b, p), fin = r.total > 0 && r.done === r.total
+      const box = `<rect x="${x}" y="${y}" width="${w}" height="${H}" rx="4" fill="${on ? '#E6F4F7' : '#fff'}" stroke="${on || isTod ? 'var(--a)' : 'var(--k)'}" stroke-width="${on ? 2.8 : (isTod ? 2.1 : 1.5)}"/>`
+      const t1 = `<text x="${x + w / 2}" y="${y + 21}" text-anchor="middle" font-size="13.5" font-weight="800" fill="${on || isTod ? 'var(--a)' : 'var(--k)'}">${WSHORT_MON[p.d]}${isTod ? '·今' : ''}</text>`
+      const t2 = `<text x="${x + w / 2}" y="${y + 45}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--k)">${esc(p.t)}</text>`
+      const t3 = `<text x="${x + w / 2}" y="${y + 68}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${r.done ? 'var(--a)' : 'var(--g)'}">${r.done}/${r.total} 圖</text>`
+      return `<g class="dbox" data-wd="${p.d}" role="button" tabindex="0" aria-label="${WDAY_FULL[p.d]} ${esc(p.t)}">${box}${t1}${t2}${t3}${fin ? okDot(x + w - 3, y + 5) : ''}</g>` + (i % 4 < 3 && i < plan.length - 1 ? arr([[x + w + 1, y + H / 2], [x + w + gp - 2, y + H / 2]]) : '')
+    }).join('')
+    const turn = plan.length > 4 ? arr([[319, H + 6], [319, H + 20], [43, H + 20], [43, H + 32]]) : ''
+    const nextD = curD % plan.length + 1
+    const ctaText = nxtF
+      ? `繼續 ${WDAY_FULL[curD]}：${esc(nxtF.title.slice(0, 18))}${nxtF.title.length > 18 ? '…' : ''}`
+      : (allDone < allFs.length ? `${WDAY_FULL[curD]} 全部完成 ✓ 前往 ${WDAY_FULL[nextD]}` : '星期一～星期日全書完成 ✓ 再複習一次')
+    return `<section class="lt-weekwrap" id="ltWeekWrap">
+      <div class="lt-dcard">
+        <div class="lt-dh"><b>${WDAY_FULL[curD]}${curD === td ? '（今天）' : ''}｜${esc(wp.t)}</b><span>${pr.done}/${pr.total} 圖（${pctD}%）</span></div>
+        <p class="lt-ds">${esc(wp.sub)}</p>
+        <div class="lt-pbar"><i style="width:${pctD}%"></i></div>
+        <div class="lt-dact">
+          <button type="button" class="lt-cta" id="ltWeekGo">${ctaText}</button>
+          <a class="lt-chapbtn" href="#${b.id}//${wp.pids[0]}">看這天目錄</a>
+        </div>
+      </div>
+      <div class="lt-wsec"><span>星期一～星期日進度表（今天是 ${WDAY_FULL[td]}）</span>${curD !== td ? '<a href="#" id="ltGoToday">回今天</a>' : ''}</div>
+      <svg class="lt-wsvg" viewBox="0 0 360 ${H * 2 + 44}" role="group" aria-label="星期一到星期日進度表">${boxes}${turn}</svg>
+    </section>`
+  }
+  const mountWeekSection = b => {
+    const root = document.getElementById('ltWeekWrap'); if (!root) return
+    const plan = weekPlanFor(b), td = todayDow(), curD = selBookDow[b.id] || td
+    const wp = plan[curD - 1] || plan[0], pr = weekProg(b, wp)
+    const nxtF = pr.figs.find(f => !done.has(b.id + '/' + f.id))
+    const allFs = b.parts.flatMap(p => p.figs), allDone = allFs.filter(f => done.has(b.id + '/' + f.id)).length
+    const rerender = () => { root.outerHTML = weekSectionHTML(b); mountWeekSection(b) }
+    root.querySelectorAll('.dbox').forEach(el => {
+      const pick = () => { selBookDow[b.id] = +el.dataset.wd; rerender() }
+      el.onclick = pick
+      el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick() } }
+    })
+    const gt = root.querySelector('#ltGoToday'); if (gt) gt.onclick = ev => { ev.preventDefault(); selBookDow[b.id] = td; rerender() }
+    const goBtn = root.querySelector('#ltWeekGo')
+    if (goBtn) goBtn.onclick = () => {
+      if (nxtF) location.hash = b.id + '/' + nxtF.id
+      else if (allDone < allFs.length) { selBookDow[b.id] = curD % plan.length + 1; rerender() }
+      else if (pr.figs[0]) location.hash = b.id + '/' + pr.figs[0].id
+    }
+  }
+
   const shelf = () => {
     document.title = '技術圖解'
-    const st = LEARN_TIMER.getStats()
+    const st = LEARN_TIMER.getStats(), td = todayDow()
     $.innerHTML = `<div class="wrap"><h1>技術圖解</h1>${ipasBannerHTML()}${LEARN_TIMER.homeCardHTML()}<div class="shelf">` + BOOKS.map(b => {
       const f = b.parts.flatMap(p => p.figs).find(f => f.id === b.cover)
       const bt = st.bookTotals[b.id] || 0, btd = st.todayBooks[b.id] || 0
       const btime = bt ? `<small class="lt-bkt">${btd ? `今日 ${LEARN_TIMER.fmtShort(btd)} · ` : ''}累計 ${LEARN_TIMER.fmtShort(bt)}</small>` : ''
-      return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}${btime}</b></a>`
+      const wp = weekPlanFor(b)[td - 1], wpr = wp ? weekProg(b, wp) : null
+      const wline = wp ? `<small class="lt-bkw">今天 ${WSHORT_MON[td]}：${esc(wp.t)}（${wpr.done}/${wpr.total} 圖）</small>` : ''
+      return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}${wline}${btime}</b></a>`
     }).join('') +
       `<div class="bk next"><div class="pic"><svg viewBox="-150 -100 300 200">${D.ic(1, 0, 0, 'seal', { z: 2.2, c: 'g' })}</svg></div><b>專利法・製作中</b></div><a class="bk" href="../"><div class="pic"><svg viewBox="0 0 600 400">${[0, 1, 2, 3, 4, 5].map(i => D.box(1, 110 + i % 3 * 190, 120 + (i > 2) * 160, 160, 120, '', { ic: ['cpu', 'globe', 'gear', 'disk', 'bank', 'lock'][i], iz: 1.5, f: i ? '' : 'la' })).join('')}</svg></div><b>舊知識庫</b></a></div></div>`
     LEARN_TIMER.mountHomeCard()
@@ -80,7 +173,8 @@
   /* 整體：一張架構圖，點方塊進那一章 */
   const book = b => {
     document.title = b.title; scrollTo(0, 0); const all = b.parts.every(p => ok(b, p.figs)), at = all ? 0 : fst(b.parts, p => !ok(b, p.figs)), st = b.parts.some(p => p.figs.some(f => done.has(b.id + '/' + f.id))), cnt = p => p.figs.filter(f => done.has(b.id + '/' + f.id)).length
-    $.innerHTML = `<div class="wrap"><div class="top"><a class="back" href="#" aria-label="回書架">${UI.back}</a><h1>${esc(b.title)}</h1></div>${b.id === 'ipas' ? ipasCardHTML() : ''}<div class="whole"><div class="mapbox"><p class="lead">先看整體：點任何一塊，就帶你走那一${U(b)}</p>${b.arch(0)}</div><div>${b.id === 'ipas' && window.IPAS_AI ? (() => { const stA = IPAS_AI.stats(b, done); return `<a class="run ai-entrybtn" href="#ipas/ai">${UI.ai}<span><b>AI 書本導師（用問的學完整本書）</b>依書回答不捏造・已問會 ${stA.done}／${stA.total} 考點・主題提示＋延伸追問＋${stA.quizzes} 題抽考</span></a>` })() : ''}${b.id === 'ipas' && window.IPAS_EXAM ? `<a class="run sub dt-exambtn" href="#ipas/exam">${UI.play}<span><b>考場全考點總圖（圖像化思考）</b>圖 0-1 整體架構・圖 0-2 秒殺流程・做題掃描・必背考點</span></a>` : ''}<button class="run${b.id === 'ipas' ? ' sub' : ''}" data-t>${UI.play}<span><b>${st ? all ? '再走一遍' : `從第 ${at + 1} ${U(b)}繼續走` : '帶我走完整個流程'}</b>走完一${U(b)}就回到這張圖，再換下一${U(b)}</span></button><button class="run sub" data-f="${b.map[1].id}">${UI.play}<span><b>看運作流程</b>${b.flowText || '按下網址後，九章怎麼一起工作'}</span></button><button class="run sub" data-f="${b.map[0].id}">${UI.play}<span><b>看整體架構</b>${b.archText || '一步一步說明九章的位置'}</span></button><ol class="toc">${b.parts.map((p, i) => `<li><a href="#${b.id}//${p.id}"><i>${i + 1}</i><span><b>${esc(p.title)}</b>${esc(p.q)}</span><em>${cnt(p)}／${p.figs.length}</em></a></li>`).join('')}</ol></div></div><footer>${b.credit.map(c => /^http/.test(c) ? `<a href="${c}">${c}</a>` : esc(c)).join('<br>')}${b.noCC ? '' : '<br>圖：依課程內容重新繪製，以相同授權釋出'}</footer></div>`
+    $.innerHTML = `<div class="wrap"><div class="top"><a class="back" href="#" aria-label="回書架">${UI.back}</a><h1>${esc(b.title)}</h1></div>${b.id === 'ipas' ? ipasCardHTML() : ''}${weekSectionHTML(b)}<div class="whole"><div class="mapbox"><p class="lead">先看整體：點任何一塊，就帶你走那一${U(b)}</p>${b.arch(0)}</div><div>${b.id === 'ipas' && window.IPAS_AI ? (() => { const stA = IPAS_AI.stats(b, done); return `<a class="run ai-entrybtn" href="#ipas/ai">${UI.ai}<span><b>AI 書本導師（用問的學完整本書）</b>依書回答不捏造・已問會 ${stA.done}／${stA.total} 考點・主題提示＋延伸追問＋${stA.quizzes} 題抽考</span></a>` })() : ''}${b.id === 'ipas' && window.IPAS_EXAM ? `<a class="run sub dt-exambtn" href="#ipas/exam">${UI.play}<span><b>考場全考點總圖（圖像化思考）</b>圖 0-1 整體架構・圖 0-2 秒殺流程・做題掃描・必背考點</span></a>` : ''}<button class="run${b.id === 'ipas' ? ' sub' : ''}" data-t>${UI.play}<span><b>${st ? all ? '再走一遍' : `從第 ${at + 1} ${U(b)}繼續走` : '帶我走完整個流程'}</b>走完一${U(b)}就回到這張圖，再換下一${U(b)}</span></button><button class="run sub" data-f="${b.map[1].id}">${UI.play}<span><b>看運作流程</b>${b.flowText || '按下網址後，九章怎麼一起工作'}</span></button><button class="run sub" data-f="${b.map[0].id}">${UI.play}<span><b>看整體架構</b>${b.archText || '一步一步說明九章的位置'}</span></button><ol class="toc">${b.parts.map((p, i) => `<li><a href="#${b.id}//${p.id}"><i>${i + 1}</i><span><b>${esc(p.title)}</b>${esc(p.q)}</span><em>${cnt(p)}／${p.figs.length}</em></a></li>`).join('')}</ol></div></div><footer>${b.credit.map(c => /^http/.test(c) ? `<a href="${c}">${c}</a>` : esc(c)).join('<br>')}${b.noCC ? '' : '<br>圖：依課程內容重新繪製，以相同授權釋出'}</footer></div>`
+    mountWeekSection(b)
     const stgl = document.getElementById('ipasSchedTgl'), sdet = document.getElementById('ipasSchedDetail')
     if (stgl && sdet) stgl.onclick = () => { const op = sdet.hidden; sdet.hidden = !op; SS('ipas_sched_open', op); stgl.textContent = op ? '收合全年 6 梯次時程 ▲' : '展開 2027 全年 6 梯次（初級 4 梯＋中級 2 梯）與考科 ▼' }
     hits($, id => { location.hash = b.id + '/~/' + id + '/0' }); cards(b); ticks($, okC(b)); $.querySelector('[data-t]').onclick = () => { location.hash = b.id + '/~/all/' + at }
