@@ -5,9 +5,60 @@
   const UI = { back: sv('<path d="M15 5l-7 7 7 7"/>'), prev: sv('<path d="M15 5l-7 7 7 7"/>'), next: sv('<path d="M9 5l7 7-7 7"/>'), play: sv('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'), pause: sv('<path d="M8 5v14M16 5v14"/>'), on: sv('<path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/>'), off: sv('<path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/>'), ai: sv('<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M8 10h8M8 14h5"/>') }
   const find = id => BOOKS.find(b => b.id === id), pct = b => { const a = b.parts.flatMap(p => p.figs); return a.filter(f => done.has(b.id + '/' + f.id)).length / a.length * 100 }
   const U = b => b.unit || '章'
+
+  /* 116 年（2027）經濟部 iPAS AI 應用規劃師官方簡章時程 */
+  const IPAS_SCHED = [
+    { id: 'b1', lv: '初級', round: '第 1 梯次', regStart: '2027-01-04', regEnd: '2027-02-01', regDisp: '01/04–02/01 中午12:00', exam: '2027-03-20', examDisp: '2027/03/20（六）' },
+    { id: 'm1', lv: '中級', round: '第 1 梯次', regStart: '2027-01-04', regEnd: '2027-03-03', regDisp: '01/04–03/03 中午12:00', exam: '2027-04-24', examDisp: '2027/04/24（六）' },
+    { id: 'b2', lv: '初級', round: '第 2 梯次', regStart: '2027-04-01', regEnd: '2027-04-21', regDisp: '04/01–04/21 中午12:00', exam: '2027-05-22', examDisp: '2027/05/22（六）' },
+    { id: 'b3', lv: '初級', round: '第 3 梯次', regStart: '2027-06-15', regEnd: '2027-07-07', regDisp: '06/15–07/07 中午12:00', exam: '2027-08-14', examDisp: '2027/08/14（六）' },
+    { id: 'b4', lv: '初級', round: '第 4 梯次', regStart: '2027-09-01', regEnd: '2027-09-22', regDisp: '09/01–09/22 中午12:00', exam: '2027-10-30', examDisp: '2027/10/30（六）' },
+    { id: 'm2', lv: '中級', round: '第 2 梯次', regStart: '2027-07-26', regEnd: '2027-09-22', regDisp: '07/26–09/22 中午12:00', exam: '2027-11-13', examDisp: '2027/11/13（六）' },
+  ]
+  const daysTo = iso => { const n = new Date(), mid = new Date(n.getFullYear(), n.getMonth(), n.getDate()), [y, m, d] = iso.split('-').map(Number); return Math.round((new Date(y, m - 1, d) - mid) / 86400000) }
+  const ipasRegTag = s => {
+    const ds = daysTo(s.regStart), de = daysTo(s.regEnd)
+    if (ds <= 0 && de >= 0) return { cls: 'urg', txt: de === 0 ? '🔥 今天 12:00 截止' : `🔥 報名中・剩 ${de} 天` }
+    if (ds > 0 && ds <= 14) return { cls: 'warn', txt: `📌 ${ds} 天後開放報名` }
+    if (ds > 14) return { cls: '', txt: `報名 ${s.regDisp}` }
+    return { cls: 'done', txt: '已截止' }
+  }
+  const nextOf = lv => IPAS_SCHED.find(s => s.lv === lv && daysTo(s.exam) >= 0) || IPAS_SCHED.filter(s => s.lv === lv).slice(-1)[0]
+  const ipasBannerHTML = () => {
+    const nb = nextOf('初級'), nm = nextOf('中級'), rt = ipasRegTag(nb)
+    return `<a class="ipas-mini" href="#ipas"><div><b>📅 2027 iPAS AI應用規劃師</b><small>初級${nb.round} <b>倒數 ${Math.max(0, daysTo(nb.exam))} 天</b>（${nb.examDisp}）｜中級${nm.round} <b>倒數 ${Math.max(0, daysTo(nm.exam))} 天</b>（${nm.examDisp}）</small></div><span class="ipas-tag ${rt.cls}">${esc(rt.txt)}</span></a>`
+  }
+  const ipasCardHTML = () => {
+    const nb = nextOf('初級'), nm = nextOf('中級'), open = LS('ipas_sched_open') === true
+    const rtB = ipasRegTag(nb), rtM = ipasRegTag(nm)
+    const rows = IPAS_SCHED.map(s => {
+      const d = daysTo(s.exam), rt = ipasRegTag(s)
+      return `<div class="ipas-row${d < 0 ? ' past' : ''}">
+        <span class="ipas-lv ${s.lv === '中級' ? 'mid' : ''}">${s.lv}</span>
+        <div class="ipas-rmain"><b>${s.round}｜${s.examDisp}</b><small>報名：${s.regDisp}</small></div>
+        <div class="ipas-rright"><span class="ipas-tag ${rt.cls}">${esc(rt.txt)}</span><strong>${d > 0 ? `倒數 ${d} 天` : d === 0 ? '今天考試' : '已結束'}</strong></div>
+      </div>`
+    }).join('')
+    return `<section class="ipas-cd" id="ipasCd">
+      <div class="ipas-cdh"><b>📅 2027（116年）iPAS AI 應用規劃師考試時程</b><span class="ipas-fee">116 年優惠：初級 $400／中級 $500 科（117 年恢復原價）</span></div>
+      <div class="ipas-hero2">
+        <div class="ipas-hcard"><small>下一場初級（${nb.round}）</small><b>倒數 ${Math.max(0, daysTo(nb.exam))} 天</b><div>${nb.examDisp}</div><span class="ipas-tag ${rtB.cls}">${esc(rtB.txt)}</span></div>
+        <div class="ipas-hcard mid"><small>下一場中級（${nm.round}）</small><b>倒數 ${Math.max(0, daysTo(nm.exam))} 天</b><div>${nm.examDisp}</div><span class="ipas-tag ${rtM.cls}">${esc(rtM.txt)}</span></div>
+      </div>
+      <button type="button" class="ipas-tgl" id="ipasSchedTgl">${open ? '收合全年 6 梯次時程 ▲' : '展開 2027 全年 6 梯次（初級 4 梯＋中級 2 梯）與考科 ▼'}</button>
+      <div class="ipas-detail" id="ipasSchedDetail" ${open ? '' : 'hidden'}>
+        <div class="ipas-rows">${rows}</div>
+        <div class="ipas-info">
+          <div><b>初級（2 科・電腦單選）：</b>① 人工智慧基礎概論 ② 生成式／代理式 AI 應用與規劃（同梯平均 ≥ 70 且單科 ≥ 60 獲證）。</div>
+          <div><b>中級（2 科・電腦單選）：</b>① 人工智慧技術應用與規劃（必考）＋ ② 大數據處理分析 或 ③ 機器學習技術（二選一，各科 ≥ 70 獲證）。</div>
+          <div class="ipas-warn">※ 報名截止當日皆為中午 12:00；取得序號後須於 3 個日曆天內繳費完成。</div>
+        </div>
+      </div>
+    </section>`
+  }
   const shelf = () => {
     document.title = '技術圖解'
-    $.innerHTML = `<div class="wrap"><h1>技術圖解</h1><div class="shelf">` + BOOKS.map(b => { const f = b.parts.flatMap(p => p.figs).find(f => f.id === b.cover); return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}</b></a>` }).join('') +
+    $.innerHTML = `<div class="wrap"><h1>技術圖解</h1>${ipasBannerHTML()}<div class="shelf">` + BOOKS.map(b => { const f = b.parts.flatMap(p => p.figs).find(f => f.id === b.cover); return `<a class="bk" href="#${b.id}"><div class="pic">${D.render(f)}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><b>${esc(b.title)}</b></a>` }).join('') +
       `<div class="bk next"><div class="pic"><svg viewBox="-150 -100 300 200">${D.ic(1, 0, 0, 'seal', { z: 2.2, c: 'g' })}</svg></div><b>專利法・製作中</b></div><a class="bk" href="../"><div class="pic"><svg viewBox="0 0 600 400">${[0, 1, 2, 3, 4, 5].map(i => D.box(1, 110 + i % 3 * 190, 120 + (i > 2) * 160, 160, 120, '', { ic: ['cpu', 'globe', 'gear', 'disk', 'bank', 'lock'][i], iz: 1.5, f: i ? '' : 'la' })).join('')}</svg></div><b>舊知識庫</b></a></div></div>`
   }
   const hits = (root, fn) => root.querySelectorAll('.hit').forEach(h => { h.onclick = e => { e.stopPropagation(); fn(h.dataset.go) }; h.onkeydown = e => { if (e.key === 'Enter') fn(h.dataset.go) } })
@@ -22,7 +73,9 @@
   /* 整體：一張架構圖，點方塊進那一章 */
   const book = b => {
     document.title = b.title; scrollTo(0, 0); const all = b.parts.every(p => ok(b, p.figs)), at = all ? 0 : fst(b.parts, p => !ok(b, p.figs)), st = b.parts.some(p => p.figs.some(f => done.has(b.id + '/' + f.id))), cnt = p => p.figs.filter(f => done.has(b.id + '/' + f.id)).length
-    $.innerHTML = `<div class="wrap"><div class="top"><a class="back" href="#" aria-label="回書架">${UI.back}</a><h1>${esc(b.title)}</h1></div><div class="whole"><div class="mapbox"><p class="lead">先看整體：點任何一塊，就帶你走那一${U(b)}</p>${b.arch(0)}</div><div>${b.id === 'ipas' && window.IPAS_AI ? (() => { const stA = IPAS_AI.stats(b, done); return `<a class="run ai-entrybtn" href="#ipas/ai">${UI.ai}<span><b>AI 書本導師（用問的學完整本書）</b>依書回答不捏造・已問會 ${stA.done}／${stA.total} 考點・主題提示＋延伸追問＋${stA.quizzes} 題抽考</span></a>` })() : ''}${b.id === 'ipas' && window.IPAS_EXAM ? `<a class="run sub dt-exambtn" href="#ipas/exam">${UI.play}<span><b>考場全考點總圖（圖像化思考）</b>圖 0-1 整體架構・圖 0-2 秒殺流程・做題掃描・必背考點</span></a>` : ''}<button class="run${b.id === 'ipas' ? ' sub' : ''}" data-t>${UI.play}<span><b>${st ? all ? '再走一遍' : `從第 ${at + 1} ${U(b)}繼續走` : '帶我走完整個流程'}</b>走完一${U(b)}就回到這張圖，再換下一${U(b)}</span></button><button class="run sub" data-f="${b.map[1].id}">${UI.play}<span><b>看運作流程</b>${b.flowText || '按下網址後，九章怎麼一起工作'}</span></button><button class="run sub" data-f="${b.map[0].id}">${UI.play}<span><b>看整體架構</b>${b.archText || '一步一步說明九章的位置'}</span></button><ol class="toc">${b.parts.map((p, i) => `<li><a href="#${b.id}//${p.id}"><i>${i + 1}</i><span><b>${esc(p.title)}</b>${esc(p.q)}</span><em>${cnt(p)}／${p.figs.length}</em></a></li>`).join('')}</ol></div></div><footer>${b.credit.map(c => /^http/.test(c) ? `<a href="${c}">${c}</a>` : esc(c)).join('<br>')}${b.noCC ? '' : '<br>圖：依課程內容重新繪製，以相同授權釋出'}</footer></div>`
+    $.innerHTML = `<div class="wrap"><div class="top"><a class="back" href="#" aria-label="回書架">${UI.back}</a><h1>${esc(b.title)}</h1></div>${b.id === 'ipas' ? ipasCardHTML() : ''}<div class="whole"><div class="mapbox"><p class="lead">先看整體：點任何一塊，就帶你走那一${U(b)}</p>${b.arch(0)}</div><div>${b.id === 'ipas' && window.IPAS_AI ? (() => { const stA = IPAS_AI.stats(b, done); return `<a class="run ai-entrybtn" href="#ipas/ai">${UI.ai}<span><b>AI 書本導師（用問的學完整本書）</b>依書回答不捏造・已問會 ${stA.done}／${stA.total} 考點・主題提示＋延伸追問＋${stA.quizzes} 題抽考</span></a>` })() : ''}${b.id === 'ipas' && window.IPAS_EXAM ? `<a class="run sub dt-exambtn" href="#ipas/exam">${UI.play}<span><b>考場全考點總圖（圖像化思考）</b>圖 0-1 整體架構・圖 0-2 秒殺流程・做題掃描・必背考點</span></a>` : ''}<button class="run${b.id === 'ipas' ? ' sub' : ''}" data-t>${UI.play}<span><b>${st ? all ? '再走一遍' : `從第 ${at + 1} ${U(b)}繼續走` : '帶我走完整個流程'}</b>走完一${U(b)}就回到這張圖，再換下一${U(b)}</span></button><button class="run sub" data-f="${b.map[1].id}">${UI.play}<span><b>看運作流程</b>${b.flowText || '按下網址後，九章怎麼一起工作'}</span></button><button class="run sub" data-f="${b.map[0].id}">${UI.play}<span><b>看整體架構</b>${b.archText || '一步一步說明九章的位置'}</span></button><ol class="toc">${b.parts.map((p, i) => `<li><a href="#${b.id}//${p.id}"><i>${i + 1}</i><span><b>${esc(p.title)}</b>${esc(p.q)}</span><em>${cnt(p)}／${p.figs.length}</em></a></li>`).join('')}</ol></div></div><footer>${b.credit.map(c => /^http/.test(c) ? `<a href="${c}">${c}</a>` : esc(c)).join('<br>')}${b.noCC ? '' : '<br>圖：依課程內容重新繪製，以相同授權釋出'}</footer></div>`
+    const stgl = document.getElementById('ipasSchedTgl'), sdet = document.getElementById('ipasSchedDetail')
+    if (stgl && sdet) stgl.onclick = () => { const op = sdet.hidden; sdet.hidden = !op; SS('ipas_sched_open', op); stgl.textContent = op ? '收合全年 6 梯次時程 ▲' : '展開 2027 全年 6 梯次（初級 4 梯＋中級 2 梯）與考科 ▼' }
     hits($, id => { location.hash = b.id + '/~/' + id + '/0' }); cards(b); ticks($, okC(b)); $.querySelector('[data-t]').onclick = () => { location.hash = b.id + '/~/all/' + at }
   }
   /* 章：開頭標出位置 → 章內關係圖 → 依組別排好的圖 */
